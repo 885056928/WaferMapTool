@@ -5,6 +5,9 @@
              AllowDrop="True"
              DragOver="OnDragOver"
              Drop="OnDrop"
+             LostKeyboardFocus="OnLostKeyboardFocus"
+             PreviewKeyDown="OnPreviewKeyDown"
+             PreviewKeyUp="OnPreviewKeyUp"
              SnapsToDevicePixels="True">
     <UserControl.Resources>
         <SolidColorBrush x:Key="PanelBrush" Color="#18212B" />
@@ -75,10 +78,19 @@
                 <TextBox x:Name="SearchBox"
                          Width="150"
                          IsEnabled="False"
-                         ToolTip="搜索导航将在交互步骤中启用" />
-                <Button Content="搜索" IsEnabled="False" />
-                <Button Content="上一个" IsEnabled="False" />
-                <Button Content="下一个" IsEnabled="False" />
+                         ToolTip="搜索 Bin 符号、显示名称或坐标（X,Y）" />
+                <Button x:Name="SearchButton"
+                        Click="OnSearchClick"
+                        Content="搜索"
+                        IsEnabled="False" />
+                <Button x:Name="PreviousMatchButton"
+                        Click="OnPreviousMatchClick"
+                        Content="上一个"
+                        IsEnabled="False" />
+                <Button x:Name="NextMatchButton"
+                        Click="OnNextMatchClick"
+                        Content="下一个"
+                        IsEnabled="False" />
                 <Separator />
                 <Button Content="导出 PNG" IsEnabled="False" ToolTip="导出将在导出步骤中启用" />
                 <Button Content="导出 CSV" IsEnabled="False" ToolTip="导出将在导出步骤中启用" />
@@ -226,7 +238,9 @@
                              Margin="8"
                              Background="{StaticResource PanelBrush}"
                              BorderBrush="{StaticResource LineBrush}"
-                             Foreground="{StaticResource TextBrush}">
+                             Foreground="{StaticResource TextBrush}"
+                             MouseDoubleClick="OnLegendMouseDoubleClick"
+                             PreviewMouseLeftButtonUp="OnLegendPreviewMouseLeftButtonUp">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Grid Width="330" Margin="2">

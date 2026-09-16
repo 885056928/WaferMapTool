@@ -7,6 +7,7 @@ using Microsoft.Win32;
 using WaferMap.Interaction;
 using WaferMap.Models;
 using WaferMap.Parsing;
+using WaferMap.Services;
 using WaferMap.ViewModels;
 
 namespace WaferMap.Views;
@@ -15,6 +16,10 @@ public partial class WaferMapView : UserControl
 {
     private readonly WaferMapSession _session = new();
     private IReadOnlyList<BinRuleViewModel> _subscribedRuleRows = Array.Empty<BinRuleViewModel>();
+    private IReadOnlyList<int> _searchMatches = Array.Empty<int>();
+    private int _currentSearchMatchIndex = -1;
+    private InteractionMode _interactionModeBeforeTemporaryPan;
+    private bool _isTemporaryPan;
     private bool _isRebindingRules;
 
     public WaferMapView()
@@ -34,11 +39,15 @@ public partial class WaferMapView : UserControl
         UpdateSummary();
         UpdateViewportStatus();
         UpdateSelectionStatisticsText();
+        UpdateSearchNavigationState();
     }
 
     public Task LoadFileAsync(string path) => LoadFileCoreAsync(path);
 
     private async void OnOpenClick(object sender, RoutedEventArgs e)
+        => await ShowOpenFileDialogAsync();
+
+    private async Task ShowOpenFileDialogAsync()
     {
         var dialog = new OpenFileDialog
         {
@@ -80,13 +89,18 @@ public partial class WaferMapView : UserControl
         MapControl.SelectedIndices = new HashSet<int>();
         MapControl.SearchMatches = new HashSet<int>();
         MapControl.HighlightedSymbol = null;
+        _searchMatches = Array.Empty<int>();
+        _currentSearchMatchIndex = -1;
+        SearchBox.Clear();
         _session.SetSelection(Array.Empty<int>());
+        SelectionStatusText.Text = "Selection: 0";
 
         BindSessionCollections();
         EmptyStateText.Visibility = Visibility.Collapsed;
         UpdateSummary();
         UpdateSelectionStatisticsText();
         UpdateViewportStatus();
+        UpdateSearchNavigationState();
         MapControl.InvalidateVisual();
     }
 
@@ -165,6 +179,199 @@ public partial class WaferMapView : UserControl
     private void OnSelectClick(object sender, RoutedEventArgs e)
         => MapControl.InteractionMode = InteractionMode.Select;
 
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.O && (Keyboard.Modifiers & ModifierKeys.Control) != 0)
+        {
+            e.Handled = true;
+            _ = ShowOpenFileDialogAsync();
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            ClearSelectionAndSearch();
+            e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.FocusedElement is TextBox || Keyboard.Modifiers != ModifierKeys.None)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Space when !e.IsRepeat && !_isTemporaryPan && MapControl.Document is not null:
+                _interactionModeBeforeTemporaryPan = MapControl.InteractionMode;
+                _isTemporaryPan = true;
+                MapControl.InteractionMode = InteractionMode.Pan;
+                e.Handled = true;
+                break;
+            case Key.F when MapControl.Document is not null:
+                MapControl.FitToView();
+                UpdateViewportStatus();
+                e.Handled = true;
+                break;
+            case Key.R when MapControl.Document is not null:
+                MapControl.RotateClockwise();
+                UpdateViewportStatus();
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void OnPreviewKeyUp(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Space && _isTemporaryPan)
+        {
+            RestoreTemporaryPan();
+            e.Handled = true;
+        }
+    }
+
+    private void OnLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+        => RestoreTemporaryPan();
+
+    private void RestoreTemporaryPan()
+    {
+        if (!_isTemporaryPan)
+        {
+            return;
+        }
+
+        _isTemporaryPan = false;
+        MapControl.InteractionMode = _interactionModeBeforeTemporaryPan;
+    }
+
+    private void OnSearchClick(object sender, RoutedEventArgs e)
+        => ExecuteSearch();
+
+    private void OnPreviousMatchClick(object sender, RoutedEventArgs e)
+        => NavigateSearch(-1);
+
+    private void OnNextMatchClick(object sender, RoutedEventArgs e)
+        => NavigateSearch(1);
+
+    private void ExecuteSearch()
+    {
+        if (MapControl.Document is null)
+        {
+            ClearSearch();
+            return;
+        }
+
+        _searchMatches = WaferMapSearchService.Search(
+            MapControl.Document,
+            MapControl.Rules,
+            SearchBox.Text);
+        _currentSearchMatchIndex = _searchMatches.Count > 0 ? 0 : -1;
+        MapControl.SearchMatches = _searchMatches.ToHashSet();
+        UpdateSearchNavigationState();
+
+        if (_searchMatches.Count > 0)
+        {
+            MapControl.CenterOnCell(_searchMatches[0]);
+        }
+    }
+
+    private void NavigateSearch(int offset)
+    {
+        if (_searchMatches.Count == 0)
+        {
+            return;
+        }
+
+        if (_currentSearchMatchIndex < 0 || _currentSearchMatchIndex >= _searchMatches.Count)
+        {
+            _currentSearchMatchIndex = 0;
+        }
+        else
+        {
+            _currentSearchMatchIndex =
+                (_currentSearchMatchIndex + offset + _searchMatches.Count) % _searchMatches.Count;
+        }
+
+        MapControl.CenterOnCell(_searchMatches[_currentSearchMatchIndex]);
+    }
+
+    private void ClearSelectionAndSearch()
+    {
+        MapControl.SelectedIndices = new HashSet<int>();
+        _session.SetSelection(Array.Empty<int>());
+        SelectionStatusText.Text = "Selection: 0";
+        UpdateSelectionStatisticsText();
+        ClearSearch();
+        MapControl.InvalidateVisual();
+    }
+
+    private void ClearSearch()
+    {
+        _searchMatches = Array.Empty<int>();
+        _currentSearchMatchIndex = -1;
+        MapControl.SearchMatches = new HashSet<int>();
+        SearchBox.Clear();
+        UpdateSearchNavigationState();
+    }
+
+    private void UpdateSearchNavigationState()
+    {
+        var hasDocument = MapControl.Document is not null;
+        SearchBox.IsEnabled = hasDocument;
+        SearchButton.IsEnabled = hasDocument;
+
+        var canNavigate = _searchMatches.Count > 0;
+        PreviousMatchButton.IsEnabled = canNavigate;
+        NextMatchButton.IsEnabled = canNavigate;
+    }
+
+    private void OnLegendPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        var item = GetLegendItemAtMouse(e);
+        if (item is null)
+        {
+            return;
+        }
+
+        var rule = _session.RuleRows.FirstOrDefault(row =>
+            string.Equals(row.Symbol, item.Symbol, StringComparison.Ordinal));
+        if (rule is not null)
+        {
+            OnRuleValueChanged(rule);
+        }
+    }
+
+    private void OnLegendMouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        var item = GetLegendItemAtMouse(e);
+        if (item is null)
+        {
+            return;
+        }
+
+        MapControl.HighlightedSymbol = string.Equals(
+            MapControl.HighlightedSymbol,
+            item.Symbol,
+            StringComparison.Ordinal)
+            ? null
+            : item.Symbol;
+    }
+
+    private LegendItemViewModel? GetLegendItemAtMouse(MouseButtonEventArgs e)
+        => e.OriginalSource is DependencyObject source &&
+           ItemsControl.ContainerFromElement(LegendList, source) is ListBoxItem
+           {
+               DataContext: LegendItemViewModel item
+           }
+            ? item
+            : null;
+
+    private void OnRuleValueChanged(BinRuleViewModel rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        rule.IsVisible = !rule.IsVisible;
+    }
+
     private void OnMapViewportChanged(object? sender, EventArgs e)
         => UpdateViewportStatus();
 
@@ -172,7 +379,7 @@ public partial class WaferMapView : UserControl
     {
         CursorStatusText.Text = e.CellIndex is null
             ? "X: -  Y: -  Bin: -"
-            : $"X: {e.X}  Y: {e.Y}  Bin: {e.Symbol}  {e.DisplayName}";
+            : $"X: {e.X}  Y: {e.Y}  Bin: {e.Symbol}  {GetCategoryText(e.Category)}  {e.DisplayName}";
     }
 
     private void OnMapSelectionChanged(object? sender, WaferMap.Controls.SelectionChangedEventArgs e)
@@ -479,6 +686,14 @@ public partial class WaferMapView : UserControl
             $"自定义问题: {statistics.CustomCount:N0}\n" +
             $"选中区域良率: {statistics.YieldPercent:F2}%";
     }
+
+    private static string GetCategoryText(BinCategory category) => category switch
+    {
+        BinCategory.NoDie => "无芯片",
+        BinCategory.Pass => "Pass",
+        BinCategory.Fail => "Fail",
+        _ => "自定义"
+    };
 
     private static string DisplayValue(string value)
         => string.IsNullOrWhiteSpace(value) ? "-" : value;

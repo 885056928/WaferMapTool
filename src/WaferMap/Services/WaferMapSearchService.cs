@@ -23,8 +23,12 @@ public static partial class WaferMapSearchService
         var coordinateMatch = CoordinateRegex().Match(value);
         if (coordinateMatch.Success)
         {
-            var x = int.Parse(coordinateMatch.Groups[1].Value);
-            var y = int.Parse(coordinateMatch.Groups[2].Value);
+            if (!int.TryParse(coordinateMatch.Groups[1].Value, out var x) ||
+                !int.TryParse(coordinateMatch.Groups[2].Value, out var y))
+            {
+                return Array.Empty<int>();
+            }
+
             if ((uint)x < (uint)document.Width && (uint)y < (uint)document.Height)
             {
                 return new[] { document.GetCellIndex(x, y) };

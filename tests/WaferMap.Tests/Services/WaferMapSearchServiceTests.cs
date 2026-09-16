@@ -26,7 +26,7 @@ public sealed class WaferMapSearchServiceTests
 
         var result = WaferMapSearchService.Search(document, rules, "k");
 
-        Assert.Equal(2, result.Count);
+        Assert.Equal(new[] { document.GetCellIndex(1, 0), document.GetCellIndex(2, 0) }, result);
     }
 
     [Fact]
@@ -47,6 +47,17 @@ public sealed class WaferMapSearchServiceTests
         var rules = BinRuleSet.CreateDefault().MergeDiscoveredSymbols(document.Symbols);
 
         var result = WaferMapSearchService.Search(document, rules, "3,0");
+
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public void Search_ByVeryLongCoordinate_ReturnsEmpty()
+    {
+        var document = new TextWaferMapParser().Parse("X : 3\nY : 2\n\n$ $ .\nK $ .\n");
+        var rules = BinRuleSet.CreateDefault().MergeDiscoveredSymbols(document.Symbols);
+
+        var result = WaferMapSearchService.Search(document, rules, "999999999999999999999,0");
 
         Assert.Empty(result);
     }
