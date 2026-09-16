@@ -18,6 +18,7 @@ public sealed class WaferMapSession : ObservableObject
     private WaferMapDocument? _currentDocument;
     private BinRuleSet _currentRules = BinRuleSet.CreateDefault();
     private WaferMapStatistics _statistics = WaferMapStatistics.Empty;
+    private WaferMapStatistics _filteredStatistics = WaferMapStatistics.Empty;
     private WaferMapStatistics _selectionStatistics = WaferMapStatistics.Empty;
     private IReadOnlyList<BinRuleViewModel> _ruleRows = Array.Empty<BinRuleViewModel>();
     private IReadOnlyList<LegendItemViewModel> _legendItems = Array.Empty<LegendItemViewModel>();
@@ -26,7 +27,8 @@ public sealed class WaferMapSession : ObservableObject
     {
         _settingsStore = new WaferMapSettingsStore(settingsPath);
         _settings = _settingsStore.Load();
-        EnsureActiveProfile();
+        EnsureProfiles();
+        SetCurrentRules(ActiveProfileRules());
     }
 
     public string? CurrentFilePath
@@ -53,6 +55,12 @@ public sealed class WaferMapSession : ObservableObject
         private set => SetProperty(ref _statistics, value);
     }
 
+    public WaferMapStatistics FilteredStatistics
+    {
+        get => _filteredStatistics;
+        private set => SetProperty(ref _filteredStatistics, value);
+    }
+
     public WaferMapStatistics SelectionStatistics
     {
         get => _selectionStatistics;
@@ -71,6 +79,17 @@ public sealed class WaferMapSession : ObservableObject
         private set => SetProperty(ref _legendItems, value);
     }
 
+    public IReadOnlyList<string> ProfileNames => _settings.Profiles
+        .Select(profile => profile.Name)
+        .ToArray();
+
+    public string ActiveProfileName => _settings.ActiveProfileName;
+    public IReadOnlyList<int> SelectedIndices => _selectedIndices;
+    public DisplayOptions ActiveDisplayOptions => ActiveProfile().Display.Clone();
+    public BinCategoryVisibility CategoryVisibility { get; } = new();
+    public string? SettingsWarningMessage => _settingsStore.LastLoadWarning;
+    public string? SettingsBackupPath => _settingsStore.LastLoadBackupPath;
+
     public async Task LoadFileAsync(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -79,34 +98,19 @@ public sealed class WaferMapSession : ObservableObject
         var document = await Task.Run(() => _parser.Parse(text));
 
         var rules = CreateRules(document.Symbols);
-        var ruleRows = CreateRuleRows(rules);
-        var statistics = WaferMapStatisticsCalculator.Calculate(document, rules);
-        var legendItems = CreateLegend(document, rules);
-
         CurrentFilePath = Path.GetFullPath(path);
         CurrentDocument = document;
-        CurrentRules = rules;
-        RuleRows = ruleRows;
-        Statistics = statistics;
-        SelectionStatistics = WaferMapStatistics.Empty;
-        LegendItems = legendItems;
         _selectedIndices = Array.Empty<int>();
+        SelectionStatistics = WaferMapStatistics.Empty;
+        SetCurrentRules(rules);
         RaiseAllProperties();
     }
 
     public void ApplyRuleChanges()
     {
         var rules = BinRuleSet.CreateDefault().ReplaceRules(RuleRows.Select(row => row.ToRule()));
-        CurrentRules = rules;
-        Statistics = CurrentDocument is null
-            ? WaferMapStatistics.Empty
-            : WaferMapStatisticsCalculator.Calculate(CurrentDocument, rules);
-        SelectionStatistics = CurrentDocument is null
-            ? WaferMapStatistics.Empty
-            : WaferMapStatisticsCalculator.Calculate(CurrentDocument, rules, _selectedIndices);
-        LegendItems = CurrentDocument is null
-            ? Array.Empty<LegendItemViewModel>()
-            : CreateLegend(CurrentDocument, rules);
+        UpdateActiveProfileRules(rules);
+        SetCurrentRules(rules);
         RaiseAllProperties();
     }
 
@@ -121,11 +125,93 @@ public sealed class WaferMapSession : ObservableObject
         RaisePropertyChanged(nameof(SelectionStatistics));
     }
 
+    public void SetCategoryVisible(BinCategory category, bool isVisible)
+    {
+        if (!CategoryVisibility.SetVisible(category, isVisible))
+        {
+            return;
+        }
+
+        RecalculateFilteredStatistics();
+        LegendItems = CurrentDocument is null
+            ? Array.Empty<LegendItemViewModel>()
+            : CreateLegend(CurrentDocument, CurrentRules);
+        RaisePropertyChanged(nameof(FilteredStatistics));
+        RaisePropertyChanged(nameof(LegendItems));
+    }
+
+    public void UpdateActiveDisplayOptions(DisplayOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ActiveProfile().Display = options.Clone();
+        RaisePropertyChanged(nameof(ActiveDisplayOptions));
+    }
+
+    public void CreateProfile(string name)
+    {
+        var normalizedName = NormalizeProfileName(name);
+        if (FindProfile(normalizedName) is not null)
+        {
+            throw new InvalidOperationException($"配置方案“{normalizedName}”已存在。");
+        }
+
+        _settings.Profiles.Add(new WaferMapProfile { Name = normalizedName });
+        _settings.ActiveProfileName = normalizedName;
+        _settingsStore.Save(_settings);
+        RefreshFromActiveProfile();
+        RaiseProfileProperties();
+    }
+
+    public void RenameActiveProfile(string name)
+    {
+        var normalizedName = NormalizeProfileName(name);
+        var active = ActiveProfile();
+        var collision = FindProfile(normalizedName);
+        if (collision is not null && !ReferenceEquals(collision, active))
+        {
+            throw new InvalidOperationException($"配置方案“{normalizedName}”已存在。");
+        }
+
+        active.Name = normalizedName;
+        _settings.ActiveProfileName = normalizedName;
+        _settingsStore.Save(_settings);
+        RaiseProfileProperties();
+    }
+
+    public void DeleteActiveProfile()
+    {
+        if (_settings.Profiles.Count <= 1)
+        {
+            throw new InvalidOperationException("至少必须保留一个配置方案。");
+        }
+
+        var active = ActiveProfile();
+        var index = _settings.Profiles.IndexOf(active);
+        _settings.Profiles.RemoveAt(index);
+        _settings.ActiveProfileName = _settings.Profiles[Math.Clamp(index, 0, _settings.Profiles.Count - 1)].Name;
+        _settingsStore.Save(_settings);
+        RefreshFromActiveProfile();
+        RaiseProfileProperties();
+    }
+
+    public void SwitchProfile(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var profile = FindProfile(name)
+            ?? throw new InvalidOperationException($"未找到配置方案“{name}”。");
+        _settings.ActiveProfileName = profile.Name;
+        _settingsStore.Save(_settings);
+        RefreshFromActiveProfile();
+        RaiseProfileProperties();
+    }
+
     public void SaveProfile()
     {
         var profile = CreateCurrentProfile();
         UpsertActiveProfile(profile);
         _settingsStore.Save(_settings);
+        RaiseProfileProperties();
     }
 
     public void ImportProfile(string path)
@@ -133,23 +219,16 @@ public sealed class WaferMapSession : ObservableObject
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         var profile = _settingsStore.ImportProfile(path);
-        profile.Name = string.IsNullOrWhiteSpace(profile.Name) ? "Imported" : profile.Name;
+        profile.Name = string.IsNullOrWhiteSpace(profile.Name) ? "Imported" : profile.Name.Trim();
+        profile.Name = MakeUniqueProfileName(profile.Name);
         profile.BinRules ??= new List<BinRule>();
         profile.Display ??= new DisplayOptions();
 
-        var existingIndex = _settings.Profiles.FindIndex(candidate =>
-            string.Equals(candidate.Name, profile.Name, StringComparison.OrdinalIgnoreCase));
-        if (existingIndex >= 0)
-        {
-            _settings.Profiles[existingIndex] = profile;
-        }
-        else
-        {
-            _settings.Profiles.Add(profile);
-        }
-
+        _settings.Profiles.Add(profile);
         _settings.ActiveProfileName = profile.Name;
-        UpdateRulesFromActiveProfile();
+        _settingsStore.Save(_settings);
+        RefreshFromActiveProfile();
+        RaiseProfileProperties();
     }
 
     public void ExportProfile(string path)
@@ -168,36 +247,47 @@ public sealed class WaferMapSession : ObservableObject
 
         UpdateActiveProfileRules(rules);
         _settingsStore.Save(_settings);
-
-        CurrentRules = rules;
-        RuleRows = CreateRuleRows(rules);
-        Statistics = CurrentDocument is null
-            ? WaferMapStatistics.Empty
-            : WaferMapStatisticsCalculator.Calculate(CurrentDocument, rules);
-        SelectionStatistics = CurrentDocument is null
-            ? WaferMapStatistics.Empty
-            : WaferMapStatisticsCalculator.Calculate(CurrentDocument, rules, _selectedIndices);
-        LegendItems = CurrentDocument is null
-            ? Array.Empty<LegendItemViewModel>()
-            : CreateLegend(CurrentDocument, rules);
+        SetCurrentRules(rules);
         RaiseAllProperties();
     }
 
-    private void UpdateRulesFromActiveProfile()
+    private void RefreshFromActiveProfile()
+    {
+        SetCurrentRules(ActiveProfileRules());
+        RaiseAllProperties();
+    }
+
+    private BinRuleSet ActiveProfileRules()
     {
         var rules = CreateRules(CurrentDocument?.Symbols);
+        return rules;
+    }
+
+    private void SetCurrentRules(BinRuleSet rules)
+    {
         CurrentRules = rules;
         RuleRows = CreateRuleRows(rules);
         Statistics = CurrentDocument is null
             ? WaferMapStatistics.Empty
             : WaferMapStatisticsCalculator.Calculate(CurrentDocument, rules);
-        SelectionStatistics = CurrentDocument is null
-            ? WaferMapStatistics.Empty
-            : WaferMapStatisticsCalculator.Calculate(CurrentDocument, rules, _selectedIndices);
+        RecalculateFilteredStatistics(rules);
         LegendItems = CurrentDocument is null
             ? Array.Empty<LegendItemViewModel>()
             : CreateLegend(CurrentDocument, rules);
-        RaiseAllProperties();
+        SelectionStatistics = CurrentDocument is null || _selectedIndices.Count == 0
+            ? WaferMapStatistics.Empty
+            : WaferMapStatisticsCalculator.Calculate(CurrentDocument, rules, _selectedIndices);
+    }
+
+    private void RecalculateFilteredStatistics(BinRuleSet? rules = null)
+    {
+        var effectiveRules = rules ?? CurrentRules;
+        FilteredStatistics = CurrentDocument is null
+            ? WaferMapStatistics.Empty
+            : WaferMapStatisticsCalculator.CalculateFiltered(
+                CurrentDocument,
+                effectiveRules,
+                rule => rule.IsVisible && CategoryVisibility.IsVisible(rule.Category));
     }
 
     private BinRuleSet CreateRules(IEnumerable<string>? symbols)
@@ -222,7 +312,7 @@ public sealed class WaferMapSession : ObservableObject
             .Select(rule => new BinRuleViewModel(rule))
             .ToArray();
 
-    private static IReadOnlyList<LegendItemViewModel> CreateLegend(
+    private IReadOnlyList<LegendItemViewModel> CreateLegend(
         WaferMapDocument document,
         BinRuleSet rules)
     {
@@ -245,7 +335,7 @@ public sealed class WaferMapSession : ObservableObject
                     ColorHex = rule.ColorHex,
                     Category = rule.Category,
                     Count = rawCounts.GetValueOrDefault(symbol),
-                    IsVisible = rule.IsVisible
+                    IsVisible = rule.IsVisible && CategoryVisibility.IsVisible(rule.Category)
                 };
             })
             .ToArray();
@@ -257,7 +347,7 @@ public sealed class WaferMapSession : ObservableObject
         return new WaferMapProfile
         {
             Name = string.IsNullOrWhiteSpace(active.Name) ? "Default" : active.Name,
-            Display = active.Display ?? new DisplayOptions(),
+            Display = active.Display?.Clone() ?? new DisplayOptions(),
             BinRules = CurrentRules.Rules.Values.Select(rule => rule.Clone()).ToList()
         };
     }
@@ -286,29 +376,66 @@ public sealed class WaferMapSession : ObservableObject
 
     private WaferMapProfile ActiveProfile()
     {
-        var profile = _settings.Profiles.FirstOrDefault(candidate =>
-            string.Equals(candidate.Name, _settings.ActiveProfileName, StringComparison.OrdinalIgnoreCase));
+        var profile = FindProfile(_settings.ActiveProfileName);
         if (profile is null)
         {
             profile = _settings.Profiles[0];
             _settings.ActiveProfileName = profile.Name;
         }
 
+        profile.Name = string.IsNullOrWhiteSpace(profile.Name) ? "Default" : profile.Name.Trim();
         profile.BinRules ??= new List<BinRule>();
         profile.Display ??= new DisplayOptions();
         return profile;
     }
 
-    private void EnsureActiveProfile()
+    private WaferMapProfile? FindProfile(string name)
+        => _settings.Profiles.FirstOrDefault(candidate =>
+            string.Equals(candidate.Name, name?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private void EnsureProfiles()
     {
+        _settings.Profiles = (_settings.Profiles ?? new List<WaferMapProfile>())
+            .Where(profile => profile is not null)
+            .ToList();
         if (_settings.Profiles.Count == 0)
         {
             var profile = new WaferMapProfile();
-            _settings.ActiveProfileName = profile.Name;
             _settings.Profiles.Add(profile);
+            _settings.ActiveProfileName = profile.Name;
         }
 
         ActiveProfile();
+    }
+
+    private string MakeUniqueProfileName(string baseName)
+    {
+        if (FindProfile(baseName) is null)
+        {
+            return baseName;
+        }
+
+        for (var index = 2; ; index++)
+        {
+            var candidate = $"{baseName} ({index})";
+            if (FindProfile(candidate) is null)
+            {
+                return candidate;
+            }
+        }
+    }
+
+    private static string NormalizeProfileName(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return name.Trim();
+    }
+
+    private void RaiseProfileProperties()
+    {
+        RaisePropertyChanged(nameof(ProfileNames));
+        RaisePropertyChanged(nameof(ActiveProfileName));
+        RaisePropertyChanged(nameof(ActiveDisplayOptions));
     }
 
     private void RaiseAllProperties()
@@ -317,9 +444,11 @@ public sealed class WaferMapSession : ObservableObject
         RaisePropertyChanged(nameof(CurrentDocument));
         RaisePropertyChanged(nameof(CurrentRules));
         RaisePropertyChanged(nameof(Statistics));
+        RaisePropertyChanged(nameof(FilteredStatistics));
         RaisePropertyChanged(nameof(SelectionStatistics));
         RaisePropertyChanged(nameof(RuleRows));
         RaisePropertyChanged(nameof(LegendItems));
+        RaiseProfileProperties();
     }
 
     private static int CategoryOrder(BinCategory category) => category switch

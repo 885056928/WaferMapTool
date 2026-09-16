@@ -12,7 +12,7 @@ public static class CsvExportService
         string path,
         WaferMapDocument document,
         BinRuleSet rules,
-        RotationAngle rotation)
+        RotationAngle rotation, bool invertX = false, bool invertY = false, BinCategoryVisibility? categoryVisibility = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(document);
@@ -27,7 +27,7 @@ public static class CsvExportService
             {
                 var symbol = document.GetSymbol(x, y);
                 var rule = rules.GetRule(symbol);
-                var display = RotationMath.ToDisplay(x, y, document.Width, document.Height, rotation);
+                var display = RotationMath.ToDisplay(x, y, document.Width, document.Height, rotation, invertX, invertY);
 
                 builder.Append(x).Append(',')
                     .Append(y).Append(',')
@@ -36,7 +36,7 @@ public static class CsvExportService
                     .Append(Escape(symbol)).Append(',')
                     .Append(rule.Category).Append(',')
                     .Append(Escape(rule.DisplayName ?? string.Empty)).Append(',')
-                    .Append(rule.IsVisible).Append(',')
+                    .Append(rule.IsVisible && (categoryVisibility?.IsVisible(rule.Category) ?? true)).Append(',')
                     .Append(rule.IncludeInStatistics).AppendLine();
             }
         }

@@ -161,6 +161,14 @@
                                                Margin="0,5,0,0"
                                                Foreground="{StaticResource TextBrush}"
                                                TextWrapping="Wrap" />
+                                    <TextBlock Margin="0,12,0,0"
+                                               Foreground="{StaticResource MutedTextBrush}"
+                                               FontSize="12"
+                                               Text="当前筛选统计" />
+                                    <TextBlock x:Name="FilteredStatisticsText"
+                                               Margin="0,5,0,0"
+                                               Foreground="{StaticResource TextBrush}"
+                                               TextWrapping="Wrap" />
                                 </StackPanel>
                             </Border>
                             <TextBlock x:Name="WarningText"
@@ -173,6 +181,26 @@
 
                 <TabItem Header="符号规则">
                     <DockPanel Margin="8">
+                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <WrapPanel>
+                                <TextBlock Margin="0,0,6,0" VerticalAlignment="Center" Text="配置方案" />
+                                <ComboBox x:Name="ProfileSelector" Width="150" Margin="0,0,6,0" SelectionChanged="OnProfileSelectionChanged" />
+                                <TextBox x:Name="ProfileNameBox" Width="120" Margin="0,0,6,0" ToolTip="输入新建或重命名后的配置方案名称" />
+                                <Button Click="OnNewProfileClick" Content="新建" />
+                                <Button Click="OnRenameProfileClick" Content="重命名" />
+                                <Button Click="OnDeleteProfileClick" Content="删除" />
+                            </WrapPanel>
+                            <WrapPanel Margin="0,6,0,0">
+                                <CheckBox x:Name="ShowGridCheckBox" Margin="0,0,10,0" VerticalAlignment="Center" Checked="OnDisplayOptionChanged" Content="显示网格" Unchecked="OnDisplayOptionChanged" />
+                                <CheckBox x:Name="ShowCoordinatesCheckBox" Margin="0,0,10,0" VerticalAlignment="Center" Checked="OnDisplayOptionChanged" Content="显示坐标" Unchecked="OnDisplayOptionChanged" />
+                                <CheckBox x:Name="ShowFlatCheckBox" Margin="0,0,10,0" VerticalAlignment="Center" Checked="OnDisplayOptionChanged" Content="显示 Flat" Unchecked="OnDisplayOptionChanged" />
+                                <CheckBox x:Name="ShowNoDieCellsCheckBox" Margin="0,0,10,0" VerticalAlignment="Center" Checked="OnDisplayOptionChanged" Content="显示无芯片" Unchecked="OnDisplayOptionChanged" />
+                                <TextBlock Margin="0,0,4,0" VerticalAlignment="Center" Text="格间隙" />
+                                <TextBox x:Name="CellGapBox" Width="52" Margin="0,0,10,0" TextChanged="OnDisplayOptionChanged" />
+                                <CheckBox x:Name="InvertXCheckBox" Margin="0,0,10,0" VerticalAlignment="Center" Checked="OnDisplayOptionChanged" Content="反转 X" Unchecked="OnDisplayOptionChanged" />
+                                <CheckBox x:Name="InvertYCheckBox" VerticalAlignment="Center" Checked="OnDisplayOptionChanged" Content="反转 Y" Unchecked="OnDisplayOptionChanged" />
+                            </WrapPanel>
+                        </StackPanel>
                         <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
                             <Button Click="OnSaveRulesClick" Content="保存" />
                             <Button Click="OnImportRulesClick" Content="导入" />
@@ -234,8 +262,15 @@
                 </TabItem>
 
                 <TabItem Header="图例">
-                    <ListBox x:Name="LegendList"
-                             Margin="8"
+                    <DockPanel>
+                        <WrapPanel DockPanel.Dock="Top" Margin="8,8,8,0">
+                            <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Text="分类筛选" />
+                            <CheckBox x:Name="NoDieCategoryCheckBox" Margin="0,0,10,0" IsChecked="True" Checked="OnCategoryVisibilityChanged" Content="NoDie" Unchecked="OnCategoryVisibilityChanged" />
+                            <CheckBox x:Name="PassCategoryCheckBox" Margin="0,0,10,0" IsChecked="True" Checked="OnCategoryVisibilityChanged" Content="Pass" Unchecked="OnCategoryVisibilityChanged" />
+                            <CheckBox x:Name="FailCategoryCheckBox" Margin="0,0,10,0" IsChecked="True" Checked="OnCategoryVisibilityChanged" Content="Fail" Unchecked="OnCategoryVisibilityChanged" />
+                            <CheckBox x:Name="CustomCategoryCheckBox" IsChecked="True" Checked="OnCategoryVisibilityChanged" Content="Custom" Unchecked="OnCategoryVisibilityChanged" />
+                        </WrapPanel>
+                        <ListBox x:Name="LegendList"
                              Background="{StaticResource PanelBrush}"
                              BorderBrush="{StaticResource LineBrush}"
                              Foreground="{StaticResource TextBrush}"
@@ -285,7 +320,8 @@
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
-                    </ListBox>
+                        </ListBox>
+                    </DockPanel>
                 </TabItem>
 
                 <TabItem Header="选区">

@@ -22,9 +22,14 @@ public sealed class WaferMapSettingsStore
     }
 
     public string SettingsPath { get; }
+    public string? LastLoadBackupPath { get; private set; }
+    public string? LastLoadWarning { get; private set; }
 
     public WaferMapSettings Load()
     {
+        LastLoadBackupPath = null;
+        LastLoadWarning = null;
+
         if (!File.Exists(SettingsPath))
         {
             return WaferMapSettings.CreateDefault();
@@ -41,12 +46,20 @@ public sealed class WaferMapSettingsStore
                 throw new JsonException("Settings contain no profiles.");
             }
 
+            settings.Profiles = settings.Profiles.Where(profile => profile is not null).ToList();
+            if (settings.Profiles.Count == 0)
+            {
+                throw new JsonException("Settings contain no usable profiles.");
+            }
+
             return settings;
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
             var backupPath = SettingsPath + $".corrupt-{DateTime.Now:yyyyMMddHHmmss}";
             File.Copy(SettingsPath, backupPath, overwrite: true);
+            LastLoadBackupPath = backupPath;
+            LastLoadWarning = $"配置文件损坏，已备份到 {backupPath}，当前使用默认配置。";
             return WaferMapSettings.CreateDefault();
         }
     }
@@ -55,15 +68,28 @@ public sealed class WaferMapSettingsStore
     {
         ArgumentNullException.ThrowIfNull(settings);
 
-        var directory = Path.GetDirectoryName(Path.GetFullPath(SettingsPath))!;
+        var fullPath = Path.GetFullPath(SettingsPath);
+        var directory = Path.GetDirectoryName(fullPath)!;
         Directory.CreateDirectory(directory);
-        var temporaryPath = SettingsPath + ".tmp";
-        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings, JsonOptions));
-        File.Move(temporaryPath, SettingsPath, overwrite: true);
+        var temporaryPath = fullPath + ".tmp";
+        try
+        {
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings, JsonOptions));
+            File.Move(temporaryPath, fullPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+            {
+                File.Delete(temporaryPath);
+            }
+        }
     }
 
     public WaferMapProfile ImportProfile(string path)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
         var profile = JsonSerializer.Deserialize<WaferMapProfile>(File.ReadAllText(path), JsonOptions)
             ?? throw new JsonException("Profile file contains no profile.");
         return profile;
@@ -72,6 +98,23 @@ public sealed class WaferMapSettingsStore
     public void ExportProfile(WaferMapProfile profile, string path)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        File.WriteAllText(path, JsonSerializer.Serialize(profile, JsonOptions));
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        var fullPath = Path.GetFullPath(path);
+        var directory = Path.GetDirectoryName(fullPath)!;
+        Directory.CreateDirectory(directory);
+        var temporaryPath = fullPath + $".{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(profile, JsonOptions));
+            File.Move(temporaryPath, fullPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+            {
+                File.Delete(temporaryPath);
+            }
+        }
     }
 }

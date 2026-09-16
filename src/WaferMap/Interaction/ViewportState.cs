@@ -9,6 +9,8 @@ public sealed class ViewportState
     public double CenterX { get; set; }
     public double CenterY { get; set; }
     public RotationAngle Rotation { get; set; } = RotationAngle.Degrees0;
+    public bool InvertX { get; set; }
+    public bool InvertY { get; set; }
 
     public void Fit(
         int displayWidth,

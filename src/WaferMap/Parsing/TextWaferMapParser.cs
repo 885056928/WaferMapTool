@@ -45,18 +45,24 @@ public sealed class TextWaferMapParser
             throw new WaferMapParseException("Y header must be a positive integer.", yHeader.Line);
         }
 
-        var values = new List<(string Symbol, int Line)>(columns * rows);
-        var dataStart = Math.Max(xHeader.Line, yHeader.Line);
-
-        for (var lineIndex = dataStart; lineIndex < lines.Length && values.Count < columns * rows; lineIndex++)
+        var lastHeaderLine = headers.Values.Max(header => header.Line);
+        var dataStart = lastHeaderLine;
+        while (dataStart < lines.Length && string.IsNullOrWhiteSpace(lines[dataStart]))
         {
-            var line = lines[lineIndex];
-            if (string.IsNullOrWhiteSpace(line))
+            dataStart++;
+        }
+
+        var matrixRows = new List<(string[] Cells, int Line)>(rows);
+        var lineIndex = dataStart;
+        while (lineIndex < lines.Length && matrixRows.Count < rows)
+        {
+            if (string.IsNullOrWhiteSpace(lines[lineIndex]))
             {
+                lineIndex++;
                 continue;
             }
 
-            var row = Regex.Split(line.Trim(), @"\s+");
+            var row = Regex.Split(lines[lineIndex].Trim(), @"\s+");
             if (row.Length != columns)
             {
                 throw new WaferMapParseException(
@@ -64,24 +70,46 @@ public sealed class TextWaferMapParser
                     lineIndex + 1);
             }
 
-            foreach (var symbol in row)
-            {
-                values.Add((symbol, lineIndex + 1));
-            }
+            matrixRows.Add((row, lineIndex + 1));
+            lineIndex++;
         }
 
-        if (values.Count != columns * rows)
+        if (matrixRows.Count != rows)
         {
             throw new WaferMapParseException(
-                $"Expected {rows} rows and {columns * rows} cells but found {values.Count} cells.",
-                null);
+                $"Expected {rows} rows but found {matrixRows.Count} rows.",
+                lineIndex < lines.Length ? lineIndex + 1 : null);
         }
 
+        var extraRows = 0;
+        var firstExtraLine = (int?)null;
+        while (lineIndex < lines.Length)
+        {
+            var trimmed = lines[lineIndex].Trim();
+            if (trimmed.Length == 0 || IsTrailingFooterFragment(trimmed))
+            {
+                lineIndex++;
+                continue;
+            }
+
+            extraRows++;
+            firstExtraLine ??= lineIndex + 1;
+            lineIndex++;
+        }
+
+        if (extraRows > 0)
+        {
+            throw new WaferMapParseException(
+                $"Expected {rows} rows but found {rows + extraRows} rows. Unexpected content after the matrix.",
+                firstExtraLine);
+        }
+
+        var values = matrixRows.SelectMany(row => row.Cells.Select(symbol => (Symbol: symbol, row.Line))).ToArray();
         var symbolIds = new Dictionary<string, ushort>(StringComparer.Ordinal);
         var symbols = new List<string>();
-        var cellIds = new ushort[values.Count];
+        var cellIds = new ushort[values.Length];
 
-        for (var index = 0; index < values.Count; index++)
+        for (var index = 0; index < values.Length; index++)
         {
             var symbol = values[index].Symbol;
             if (!symbolIds.TryGetValue(symbol, out var symbolId))
@@ -106,6 +134,10 @@ public sealed class TextWaferMapParser
 
         return new WaferMapDocument(metadata, symbols, cellIds);
     }
+
+    private static bool IsTrailingFooterFragment(string value)
+        => string.Equals(value, "},", StringComparison.Ordinal) ||
+           string.Equals(value, "}", StringComparison.Ordinal);
 
     private static string GetHeader(
         IReadOnlyDictionary<string, (string Value, int Line)> headers,

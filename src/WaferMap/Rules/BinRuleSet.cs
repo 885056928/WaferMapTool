@@ -15,6 +15,8 @@ public sealed class BinRuleSet
 
     public IReadOnlyDictionary<string, BinRule> Rules => _rules;
 
+    public int Revision { get; private set; }
+
     public static BinRuleSet CreateDefault() => new();
 
     public BinRuleSet ReplaceRules(IEnumerable<BinRule> rules)
@@ -27,6 +29,7 @@ public sealed class BinRuleSet
             _rules[rule.Symbol] = rule.Clone();
         }
 
+        Revision++;
         return this;
     }
 
@@ -51,6 +54,7 @@ public sealed class BinRuleSet
             _rules[symbol] = rule;
         }
 
+        Revision++;
         return this;
     }
 

@@ -4,6 +4,7 @@ using System.Windows.Media;
 using SkiaSharp;
 using SkiaSharp.Views.Desktop;
 using SkiaSharp.Views.WPF;
+using WaferMap.Configuration;
 using WaferMap.Interaction;
 using WaferMap.Models;
 using WaferMap.Rendering;
@@ -15,12 +16,15 @@ public sealed class WaferMapControl : SKElement
 {
     private static readonly SKColor DefaultBackgroundColor = new(0x11, 0x16, 0x1C);
 
+    private readonly WaferMapRenderer _renderer = new();
     private WaferMapDocument? _document;
     private BinRuleSet _rules = BinRuleSet.CreateDefault();
+    private BinCategoryVisibility _categoryVisibility = new();
     private InteractionMode _interactionMode;
     private IReadOnlySet<int> _selectedIndices = new HashSet<int>();
     private IReadOnlySet<int> _searchMatches = new HashSet<int>();
     private string? _highlightedSymbol;
+    private string _activeProfileName = string.Empty;
     private int _logicalViewportWidth;
     private int _logicalViewportHeight;
     private bool _needsInitialFit;
@@ -31,6 +35,7 @@ public sealed class WaferMapControl : SKElement
     private Point _selectionStart;
     private Point _selectionEnd;
     private int? _lastHoveredIndex;
+    private bool _renderPending;
 
     public WaferMapControl()
     {
@@ -45,6 +50,7 @@ public sealed class WaferMapControl : SKElement
         MouseUp += OnMouseUp;
         SizeChanged += OnSizeChanged;
         MouseLeave += OnMouseLeave;
+        Unloaded += OnUnloaded;
     }
 
     public WaferMapDocument? Document
@@ -62,7 +68,7 @@ public sealed class WaferMapControl : SKElement
             _lastHoveredIndex = null;
             CancelInteraction();
             TryInitialFit();
-            InvalidateVisual();
+            RequestRender();
         }
     }
 
@@ -72,13 +78,32 @@ public sealed class WaferMapControl : SKElement
         set
         {
             _rules = value ?? throw new ArgumentNullException(nameof(value));
-            InvalidateVisual();
+            _renderer.InvalidateCache();
+            RequestRender();
         }
     }
 
     public WaferMapRenderOptions RenderOptions { get; } = new();
 
+    public BinCategoryVisibility CategoryVisibility
+    {
+        get => _categoryVisibility;
+        set
+        {
+            _categoryVisibility = value ?? throw new ArgumentNullException(nameof(value));
+            RenderOptions.CategoryVisibility = value;
+            _renderer.InvalidateCache();
+            RequestRender();
+        }
+    }
+
     public ViewportState Viewport { get; } = new();
+
+    public string ActiveProfileName
+    {
+        get => _activeProfileName;
+        set => _activeProfileName = value ?? string.Empty;
+    }
 
     public InteractionMode InteractionMode
     {
@@ -93,7 +118,7 @@ public sealed class WaferMapControl : SKElement
             _interactionMode = value;
             CancelInteraction();
             Cursor = value == InteractionMode.Pan ? Cursors.SizeAll : Cursors.Cross;
-            InvalidateVisual();
+            RequestRender();
         }
     }
 
@@ -103,7 +128,7 @@ public sealed class WaferMapControl : SKElement
         set
         {
             _selectedIndices = value ?? throw new ArgumentNullException(nameof(value));
-            InvalidateVisual();
+            RequestRender();
         }
     }
 
@@ -113,7 +138,7 @@ public sealed class WaferMapControl : SKElement
         set
         {
             _searchMatches = value ?? throw new ArgumentNullException(nameof(value));
-            InvalidateVisual();
+            RequestRender();
         }
     }
 
@@ -128,15 +153,39 @@ public sealed class WaferMapControl : SKElement
             }
 
             _highlightedSymbol = value;
-            InvalidateVisual();
+            RequestRender();
         }
     }
 
+    public bool IsRenderPending => _renderPending;
     public string RotationText => $"{(int)Viewport.Rotation}°";
 
     public event EventHandler<CellHoveredEventArgs>? CellHovered;
     public event EventHandler<SelectionChangedEventArgs>? SelectionChanged;
     public event EventHandler? ViewportChanged;
+
+    public void ApplyDisplayOptions(DisplayOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        RenderOptions.ApplyDisplayOptions(options);
+        RenderOptions.CategoryVisibility = CategoryVisibility;
+        Viewport.InvertX = options.InvertX;
+        Viewport.InvertY = options.InvertY;
+        _renderer.InvalidateCache();
+        RequestRender();
+    }
+
+    public void RequestRender()
+    {
+        if (_renderPending)
+        {
+            return;
+        }
+
+        _renderPending = true;
+        CompositionTarget.Rendering += OnCompositionTargetRendering;
+    }
 
     public void FitToView()
     {
@@ -165,14 +214,19 @@ public sealed class WaferMapControl : SKElement
             _logicalViewportHeight,
             factor);
         RaiseViewportChanged();
-        InvalidateVisual();
+        RequestRender();
     }
 
     public void RotateClockwise()
     {
         var oldDisplaySize = Document is null
             ? new CellCoordinate(0, 0)
-            : RotationMath.GetDisplaySize(Document.Width, Document.Height, Viewport.Rotation);
+            : RotationMath.GetDisplaySize(
+                Document.Width,
+                Document.Height,
+                Viewport.Rotation,
+                Viewport.InvertX,
+                Viewport.InvertY);
 
         Viewport.Rotation = Viewport.Rotation switch
         {
@@ -184,7 +238,12 @@ public sealed class WaferMapControl : SKElement
 
         if (Document is not null)
         {
-            var newDisplaySize = RotationMath.GetDisplaySize(Document.Width, Document.Height, Viewport.Rotation);
+            var newDisplaySize = RotationMath.GetDisplaySize(
+                Document.Width,
+                Document.Height,
+                Viewport.Rotation,
+                Viewport.InvertX,
+                Viewport.InvertY);
             if (oldDisplaySize != newDisplaySize)
             {
                 _needsInitialFit = true;
@@ -193,7 +252,7 @@ public sealed class WaferMapControl : SKElement
         }
 
         RaiseViewportChanged();
-        InvalidateVisual();
+        RequestRender();
     }
 
     public void CenterOnCell(int cellIndex, double minimumZoom = 12)
@@ -205,7 +264,14 @@ public sealed class WaferMapControl : SKElement
 
         var x = cellIndex % Document.Width;
         var y = cellIndex / Document.Width;
-        var display = RotationMath.ToDisplay(x, y, Document.Width, Document.Height, Viewport.Rotation);
+        var display = RotationMath.ToDisplay(
+            x,
+            y,
+            Document.Width,
+            Document.Height,
+            Viewport.Rotation,
+            Viewport.InvertX,
+            Viewport.InvertY);
 
         Viewport.CenterX = display.X + 0.5;
         Viewport.CenterY = display.Y + 0.5;
@@ -216,7 +282,7 @@ public sealed class WaferMapControl : SKElement
 
         _needsInitialFit = false;
         RaiseViewportChanged();
-        InvalidateVisual();
+        RequestRender();
     }
 
     protected override void OnPaintSurface(SKPaintSurfaceEventArgs e)
@@ -228,8 +294,6 @@ public sealed class WaferMapControl : SKElement
         canvas.Save();
         try
         {
-            // SKElement already scales when IgnorePixelScaling is enabled. For the
-            // default mode, apply DPI here so logical rendering and input match.
             if (!IgnorePixelScaling)
             {
                 canvas.Scale(
@@ -250,7 +314,7 @@ public sealed class WaferMapControl : SKElement
                 ? _logicalViewportHeight
                 : Math.Max(1, (int)Math.Round(ActualHeight));
 
-            new WaferMapRenderer().Draw(
+            _renderer.Draw(
                 canvas,
                 Document,
                 Rules,
@@ -261,12 +325,8 @@ public sealed class WaferMapControl : SKElement
                 _lastHoveredIndex ?? -1,
                 viewportWidth,
                 viewportHeight,
-                HighlightedSymbol);
-
-            if (_isSelecting)
-            {
-                DrawSelectionRectangle(canvas);
-            }
+                HighlightedSymbol,
+                CategoryVisibility);
         }
         finally
         {
@@ -274,12 +334,25 @@ public sealed class WaferMapControl : SKElement
         }
     }
 
+    private void OnCompositionTargetRendering(object? sender, EventArgs e)
+    {
+        CompositionTarget.Rendering -= OnCompositionTargetRendering;
+        _renderPending = false;
+        InvalidateVisual();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        CompositionTarget.Rendering -= OnCompositionTargetRendering;
+        _renderPending = false;
+    }
+
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
         _logicalViewportWidth = Math.Max(0, (int)Math.Round(ActualWidth));
         _logicalViewportHeight = Math.Max(0, (int)Math.Round(ActualHeight));
         TryInitialFit();
-        InvalidateVisual();
+        RequestRender();
     }
 
     private void OnMouseWheel(object sender, MouseWheelEventArgs e)
@@ -293,7 +366,7 @@ public sealed class WaferMapControl : SKElement
         var factor = Math.Pow(1.15, e.Delta / 120d);
         Viewport.ZoomAt(position.X, position.Y, _logicalViewportWidth, _logicalViewportHeight, factor);
         RaiseViewportChanged();
-        InvalidateVisual();
+        RequestRender();
         e.Handled = true;
     }
 
@@ -322,7 +395,7 @@ public sealed class WaferMapControl : SKElement
             _selectionStart = e.GetPosition(this);
             _selectionEnd = _selectionStart;
             CaptureMouse();
-            InvalidateVisual();
+            RequestRender();
             e.Handled = true;
             return;
         }
@@ -355,7 +428,7 @@ public sealed class WaferMapControl : SKElement
             Viewport.PanBy(position.X - _lastPanPoint.X, position.Y - _lastPanPoint.Y);
             _lastPanPoint = position;
             RaiseViewportChanged();
-            InvalidateVisual();
+            RequestRender();
             e.Handled = true;
             return;
         }
@@ -363,7 +436,7 @@ public sealed class WaferMapControl : SKElement
         if (_isSelecting)
         {
             _selectionEnd = e.GetPosition(this);
-            InvalidateVisual();
+            RequestRender();
             e.Handled = true;
             return;
         }
@@ -386,7 +459,7 @@ public sealed class WaferMapControl : SKElement
             _isPanning = false;
             ReleaseMouseCapture();
             Cursor = InteractionMode == InteractionMode.Pan ? Cursors.SizeAll : Cursors.Cross;
-            InvalidateVisual();
+            RequestRender();
             return;
         }
 
@@ -405,38 +478,20 @@ public sealed class WaferMapControl : SKElement
             ReleaseMouseCapture();
             SelectedIndices = new HashSet<int>(indices);
             SelectionChanged?.Invoke(this, new SelectionChangedEventArgs(indices));
-            InvalidateVisual();
+            RequestRender();
         }
     }
 
     private int? HitTestIndex(Point point)
-    {
-        if (Document is null || _logicalViewportWidth <= 0 || _logicalViewportHeight <= 0)
-        {
-            return null;
-        }
-
-        var display = Viewport.ScreenToDisplay(
-            point.X,
-            point.Y,
-            _logicalViewportWidth,
-            _logicalViewportHeight);
-        var displaySize = RotationMath.GetDisplaySize(Document.Width, Document.Height, Viewport.Rotation);
-        var displayX = (int)Math.Floor(display.X);
-        var displayY = (int)Math.Floor(display.Y);
-        if ((uint)displayX >= (uint)displaySize.X || (uint)displayY >= (uint)displaySize.Y)
-        {
-            return null;
-        }
-
-        var original = RotationMath.ToOriginal(
-            displayX,
-            displayY,
-            Document.Width,
-            Document.Height,
-            Viewport.Rotation);
-        return Document.GetCellIndex(original.X, original.Y);
-    }
+        => Document is null
+            ? null
+            : WaferMapHitTester.HitTest(
+                Document,
+                Viewport,
+                point.X,
+                point.Y,
+                _logicalViewportWidth,
+                _logicalViewportHeight);
 
     private void RaiseCellHovered(int? cellIndex)
     {
@@ -446,7 +501,7 @@ public sealed class WaferMapControl : SKElement
         }
 
         _lastHoveredIndex = cellIndex;
-        InvalidateVisual();
+        RequestRender();
         if (cellIndex is not { } index || Document is null || (uint)index >= (uint)Document.CellCount)
         {
             CellHovered?.Invoke(this, new CellHoveredEventArgs(null, -1, -1, string.Empty, BinCategory.NoDie, string.Empty));
@@ -455,9 +510,27 @@ public sealed class WaferMapControl : SKElement
 
         var x = index % Document.Width;
         var y = index / Document.Width;
+        var display = RotationMath.ToDisplay(
+            x,
+            y,
+            Document.Width,
+            Document.Height,
+            Viewport.Rotation,
+            Viewport.InvertX,
+            Viewport.InvertY);
         var symbol = Document.GetSymbol(x, y);
         var rule = Rules.GetRule(symbol);
-        CellHovered?.Invoke(this, new CellHoveredEventArgs(index, x, y, symbol, rule.Category, rule.DisplayName));
+        CellHovered?.Invoke(this, new CellHoveredEventArgs(
+            index,
+            x,
+            y,
+            symbol,
+            rule.Category,
+            rule.DisplayName,
+            display.X,
+            display.Y,
+            rule.IncludeInStatistics,
+            ActiveProfileName));
     }
 
     private void DrawSelectionRectangle(SKCanvas canvas)
@@ -492,13 +565,18 @@ public sealed class WaferMapControl : SKElement
             return false;
         }
 
-        var displaySize = RotationMath.GetDisplaySize(Document.Width, Document.Height, Viewport.Rotation);
+        var displaySize = RotationMath.GetDisplaySize(
+            Document.Width,
+            Document.Height,
+            Viewport.Rotation,
+            Viewport.InvertX,
+            Viewport.InvertY);
         Viewport.Fit(displaySize.X, displaySize.Y, _logicalViewportWidth, _logicalViewportHeight);
         _needsInitialFit = false;
         if (notify)
         {
             RaiseViewportChanged();
-            InvalidateVisual();
+            RequestRender();
         }
 
         return true;
@@ -524,6 +602,10 @@ public sealed record CellHoveredEventArgs(
     int Y,
     string Symbol,
     BinCategory Category,
-    string DisplayName);
+    string DisplayName,
+    int DisplayX = -1,
+    int DisplayY = -1,
+    bool IncludeInStatistics = true,
+    string ProfileName = "");
 
 public sealed record SelectionChangedEventArgs(IReadOnlyList<int> CellIndices);

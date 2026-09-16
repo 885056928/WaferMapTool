@@ -1,9 +1,11 @@
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Win32;
+using WaferMap.Configuration;
 using WaferMap.Interaction;
 using WaferMap.Models;
 using WaferMap.Parsing;
@@ -21,9 +23,12 @@ public partial class WaferMapView : UserControl
     private InteractionMode _interactionModeBeforeTemporaryPan;
     private bool _isTemporaryPan;
     private bool _isRebindingRules;
+    private bool _isApplyingDisplayOptions = true;
+    private bool _isSwitchingProfile;
 
     public WaferMapView()
     {
+        _isApplyingDisplayOptions = true;
         InitializeComponent();
 
         ((DataGridComboBoxColumn)RulesGrid.Columns[1]).ItemsSource = Enum.GetValues<BinCategory>();
@@ -35,6 +40,13 @@ public partial class WaferMapView : UserControl
         MapControl.ViewportChanged += OnMapViewportChanged;
         MapControl.CellHovered += OnMapCellHovered;
         MapControl.SelectionChanged += OnMapSelectionChanged;
+        MapControl.CategoryVisibility = _session.CategoryVisibility;
+        MapControl.ActiveProfileName = _session.ActiveProfileName;
+
+        BindProfileControls();
+        ApplyActiveDisplayOptions();
+        ApplyCategoryVisibilityControls();
+        _isApplyingDisplayOptions = false;
 
         UpdateSummary();
         UpdateViewportStatus();
@@ -86,6 +98,8 @@ public partial class WaferMapView : UserControl
 
         MapControl.Document = _session.CurrentDocument;
         MapControl.Rules = _session.CurrentRules;
+        MapControl.CategoryVisibility = _session.CategoryVisibility;
+        MapControl.ActiveProfileName = _session.ActiveProfileName;
         MapControl.SelectedIndices = new HashSet<int>();
         MapControl.SearchMatches = new HashSet<int>();
         MapControl.HighlightedSymbol = null;
@@ -96,12 +110,14 @@ public partial class WaferMapView : UserControl
         SelectionStatusText.Text = "Selection: 0";
 
         BindSessionCollections();
+        BindProfileControls();
+        ApplyActiveDisplayOptions();
         EmptyStateText.Visibility = Visibility.Collapsed;
         UpdateSummary();
         UpdateSelectionStatisticsText();
         UpdateViewportStatus();
         UpdateSearchNavigationState();
-        MapControl.InvalidateVisual();
+        MapControl.RequestRender();
     }
 
     private void OnDrop(object sender, DragEventArgs e)
@@ -163,7 +179,7 @@ public partial class WaferMapView : UserControl
         MapControl.Viewport.Zoom = 1;
         MapControl.Viewport.CenterX = displaySize.X / 2d;
         MapControl.Viewport.CenterY = displaySize.Y / 2d;
-        MapControl.InvalidateVisual();
+        MapControl.RequestRender();
         UpdateViewportStatus();
     }
 
@@ -302,7 +318,7 @@ public partial class WaferMapView : UserControl
         SelectionStatusText.Text = "Selection: 0";
         UpdateSelectionStatisticsText();
         ClearSearch();
-        MapControl.InvalidateVisual();
+        MapControl.RequestRender();
     }
 
     private void ClearSearch()
@@ -328,6 +344,232 @@ public partial class WaferMapView : UserControl
         NextMatchButton.IsEnabled = canNavigate;
     }
 
+    private void BindProfileControls()
+    {
+        _isSwitchingProfile = true;
+        try
+        {
+            ProfileSelector.ItemsSource = _session.ProfileNames;
+            ProfileSelector.SelectedItem = _session.ActiveProfileName;
+            ProfileNameBox.Text = _session.ActiveProfileName;
+        }
+        finally
+        {
+            _isSwitchingProfile = false;
+        }
+    }
+
+    private void ApplyActiveDisplayOptions()
+    {
+        var options = _session.ActiveDisplayOptions;
+        var wasApplying = _isApplyingDisplayOptions;
+        _isApplyingDisplayOptions = true;
+        try
+        {
+            ShowGridCheckBox.IsChecked = options.ShowGrid;
+            ShowCoordinatesCheckBox.IsChecked = options.ShowCoordinates;
+            ShowFlatCheckBox.IsChecked = options.ShowFlat;
+            ShowNoDieCellsCheckBox.IsChecked = options.ShowNoDieCells;
+            CellGapBox.Text = options.CellGap.ToString("0.###", CultureInfo.InvariantCulture);
+            InvertXCheckBox.IsChecked = options.InvertX;
+            InvertYCheckBox.IsChecked = options.InvertY;
+        }
+        finally
+        {
+            _isApplyingDisplayOptions = wasApplying;
+        }
+
+        MapControl.ActiveProfileName = _session.ActiveProfileName;
+        MapControl.ApplyDisplayOptions(options);
+    }
+
+    private void ApplyCategoryVisibilityControls()
+    {
+        var wasApplying = _isApplyingDisplayOptions;
+        _isApplyingDisplayOptions = true;
+        try
+        {
+            NoDieCategoryCheckBox.IsChecked = _session.CategoryVisibility.NoDie;
+            PassCategoryCheckBox.IsChecked = _session.CategoryVisibility.Pass;
+            FailCategoryCheckBox.IsChecked = _session.CategoryVisibility.Fail;
+            CustomCategoryCheckBox.IsChecked = _session.CategoryVisibility.Custom;
+        }
+        finally
+        {
+            _isApplyingDisplayOptions = wasApplying;
+        }
+    }
+
+    private void OnProfileSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isSwitchingProfile || ProfileSelector.SelectedItem is not string profileName)
+        {
+            return;
+        }
+
+        if (string.Equals(profileName, _session.ActiveProfileName, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        SwitchActiveProfile(profileName);
+    }
+
+    private void OnNewProfileClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _session.CreateProfile(ProfileNameBox.Text);
+            RefreshAfterProfileChange();
+        }
+        catch (Exception exception) when (IsConfigurationException(exception))
+        {
+            ShowConfigurationError(exception.Message);
+            BindProfileControls();
+        }
+    }
+
+    private void OnRenameProfileClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _session.RenameActiveProfile(ProfileNameBox.Text);
+            RefreshAfterProfileChange();
+        }
+        catch (Exception exception) when (IsConfigurationException(exception))
+        {
+            ShowConfigurationError(exception.Message);
+            BindProfileControls();
+        }
+    }
+
+    private void OnDeleteProfileClick(object sender, RoutedEventArgs e)
+    {
+        var result = MessageBox.Show(
+            Window.GetWindow(this),
+            $"确定删除配置方案“{_session.ActiveProfileName}”吗？",
+            "删除配置方案",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (result != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            _session.DeleteActiveProfile();
+            RefreshAfterProfileChange();
+        }
+        catch (Exception exception) when (IsConfigurationException(exception))
+        {
+            ShowConfigurationError(exception.Message);
+            BindProfileControls();
+        }
+    }
+
+    private void SwitchActiveProfile(string profileName)
+    {
+        try
+        {
+            _session.SwitchProfile(profileName);
+            RefreshAfterProfileChange();
+        }
+        catch (Exception exception) when (IsConfigurationException(exception))
+        {
+            ShowConfigurationError(exception.Message);
+            BindProfileControls();
+        }
+    }
+
+    private void RefreshAfterProfileChange()
+    {
+        _isRebindingRules = true;
+        try
+        {
+            MapControl.Rules = _session.CurrentRules;
+            MapControl.CategoryVisibility = _session.CategoryVisibility;
+            MapControl.ActiveProfileName = _session.ActiveProfileName;
+            MapControl.SelectedIndices = _session.SelectedIndices.ToHashSet();
+            BindSessionCollections();
+            BindProfileControls();
+            ApplyActiveDisplayOptions();
+            ApplyCategoryVisibilityControls();
+            UpdateSummary();
+            UpdateSelectionStatisticsText();
+            SelectionStatusText.Text = $"Selection: {_session.SelectedIndices.Count}";
+        }
+        finally
+        {
+            _isRebindingRules = false;
+        }
+    }
+
+    private void OnDisplayOptionChanged(object sender, EventArgs e)
+    {
+        if (_isApplyingDisplayOptions)
+        {
+            return;
+        }
+
+        var options = _session.ActiveDisplayOptions;
+        options.ShowGrid = ShowGridCheckBox.IsChecked == true;
+        options.ShowCoordinates = ShowCoordinatesCheckBox.IsChecked == true;
+        options.ShowFlat = ShowFlatCheckBox.IsChecked == true;
+        options.ShowNoDieCells = ShowNoDieCellsCheckBox.IsChecked == true;
+        options.InvertX = InvertXCheckBox.IsChecked == true;
+        options.InvertY = InvertYCheckBox.IsChecked == true;
+
+        if (!TryParseCellGap(CellGapBox.Text, out var cellGap))
+        {
+            return;
+        }
+
+        options.CellGap = cellGap;
+        _session.UpdateActiveDisplayOptions(options);
+        MapControl.ApplyDisplayOptions(options);
+    }
+
+    private void OnCategoryVisibilityChanged(object sender, RoutedEventArgs e)
+    {
+        if (_isApplyingDisplayOptions || sender is not CheckBox checkBox)
+        {
+            return;
+        }
+
+        var isVisible = checkBox.IsChecked == true;
+        var category = checkBox.Name switch
+        {
+            nameof(NoDieCategoryCheckBox) => BinCategory.NoDie,
+            nameof(PassCategoryCheckBox) => BinCategory.Pass,
+            nameof(FailCategoryCheckBox) => BinCategory.Fail,
+            _ => BinCategory.Custom
+        };
+
+        _session.SetCategoryVisible(category, isVisible);
+        MapControl.CategoryVisibility = _session.CategoryVisibility;
+        LegendList.ItemsSource = _session.LegendItems;
+        UpdateSummary();
+        MapControl.RequestRender();
+    }
+
+    private static bool TryParseCellGap(string text, out double cellGap)
+    {
+        cellGap = 0;
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var parsed) &&
+            !double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
+        {
+            return false;
+        }
+
+        if (!double.IsFinite(parsed))
+        {
+            return false;
+        }
+
+        cellGap = Math.Clamp(parsed, 0, 0.95);
+        return true;
+    }
     private void OnLegendPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         var item = GetLegendItemAtMouse(e);
@@ -382,7 +624,7 @@ public partial class WaferMapView : UserControl
     {
         CursorStatusText.Text = e.CellIndex is null
             ? "X: -  Y: -  Bin: -"
-            : $"X: {e.X}  Y: {e.Y}  Bin: {e.Symbol}  {GetCategoryText(e.Category)}  {e.DisplayName}";
+            : $"X: {e.X}  Y: {e.Y}  Display: {e.DisplayX},{e.DisplayY}  Bin: {e.Symbol}  {GetCategoryText(e.Category)}  {e.DisplayName}  统计: {(e.IncludeInStatistics ? "是" : "否")}  配置: {DisplayValue(e.ProfileName)}";
     }
 
     private void OnMapSelectionChanged(object? sender, WaferMap.Controls.SelectionChangedEventArgs e)
@@ -391,7 +633,7 @@ public partial class WaferMapView : UserControl
         MapControl.SelectedIndices = e.CellIndices.ToHashSet();
         SelectionStatusText.Text = $"Selection: {e.CellIndices.Count}";
         UpdateSelectionStatisticsText();
-        MapControl.InvalidateVisual();
+        MapControl.RequestRender();
     }
 
     private void OnRuleChanged(object? sender, EventArgs e)
@@ -460,10 +702,10 @@ public partial class WaferMapView : UserControl
         try
         {
             _session.ImportProfile(dialog.FileName);
-            RefreshAfterRuleSetChange();
+            RefreshAfterProfileChange();
             MessageBox.Show(
                 Window.GetWindow(this),
-                "配置已导入。点击“保存”可持久化当前规则。",
+                $"配置已导入并激活：{_session.ActiveProfileName}",
                 "导入成功",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
@@ -545,7 +787,10 @@ public partial class WaferMapView : UserControl
                 dialog.FileName,
                 document,
                 _session.CurrentRules,
-                MapControl.Viewport.Rotation);
+                MapControl.Viewport.Rotation,
+                MapControl.Viewport.InvertX,
+                MapControl.Viewport.InvertY,
+                _session.CategoryVisibility);
             ShowExportSuccess(dialog.FileName);
         }
         catch (Exception exception) when (IsExportException(exception))
@@ -628,7 +873,8 @@ public partial class WaferMapView : UserControl
                     ViewportCenterX = MapControl.Viewport.CenterX,
                     ViewportCenterY = MapControl.Viewport.CenterY,
                     LogicalViewportWidth = Math.Max(1, (int)Math.Round(MapControl.ActualWidth)),
-                    LogicalViewportHeight = Math.Max(1, (int)Math.Round(MapControl.ActualHeight))
+                    LogicalViewportHeight = Math.Max(1, (int)Math.Round(MapControl.ActualHeight)),
+                    RenderOptions = MapControl.RenderOptions
                 });
             ShowExportSuccess(saveDialog.FileName);
         }
@@ -703,7 +949,7 @@ public partial class WaferMapView : UserControl
             BindSessionCollections();
             UpdateSummary();
             UpdateSelectionStatisticsText();
-            MapControl.InvalidateVisual();
+            MapControl.RequestRender();
         }
         finally
         {
@@ -720,14 +966,13 @@ public partial class WaferMapView : UserControl
             BindSessionCollections();
             UpdateSummary();
             UpdateSelectionStatisticsText();
-            MapControl.InvalidateVisual();
+            MapControl.RequestRender();
         }
         finally
         {
             _isRebindingRules = false;
         }
     }
-
     private void BindSessionCollections()
     {
         UnsubscribeFromRuleRows(_subscribedRuleRows);
@@ -761,7 +1006,7 @@ public partial class WaferMapView : UserControl
     }
 
     private static bool IsConfigurationException(Exception exception)
-        => exception is JsonException or IOException or UnauthorizedAccessException;
+        => exception is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException;
 
     private void ShowConfigurationError(string message)
         => MessageBox.Show(
@@ -776,14 +1021,20 @@ public partial class WaferMapView : UserControl
 
     private void UpdateSummary()
     {
+        var warnings = new List<string>();
+        if (!string.IsNullOrWhiteSpace(_session.SettingsWarningMessage))
+        {
+            warnings.Add(_session.SettingsWarningMessage);
+        }
+
         var document = _session.CurrentDocument;
         if (document is null)
         {
             FileSummaryText.Text = "尚未打开文件。";
             HeaderStatisticsText.Text = "PASS: -    FAIL: -";
             ActualStatisticsText.Text = "打开文件后显示矩阵重算结果。";
-            WarningText.Text = string.Empty;
-            WarningStatusText.Text = "无警告";
+            FilteredStatisticsText.Text = "打开文件后显示当前筛选统计。";
+            ApplyWarnings(warnings);
             return;
         }
 
@@ -801,13 +1052,20 @@ public partial class WaferMapView : UserControl
 
         var statistics = _session.Statistics;
         ActualStatisticsText.Text =
-            $"参与统计: {statistics.TotalCells:N0}\n" +
+            $"矩阵位置: {document.CellCount:N0}    纳入统计: {statistics.StatisticsIncludedCells:N0}\n" +
             $"无芯片: {statistics.NoDieCount:N0}    有芯片: {statistics.HasDieCount:N0}\n" +
             $"Pass: {statistics.PassCount:N0}    Fail: {statistics.FailCount:N0}\n" +
             $"自定义问题: {statistics.CustomCount:N0}\n" +
             $"良率: {statistics.YieldPercent:F2}%";
 
-        var warnings = new List<string>();
+        var filtered = _session.FilteredStatistics;
+        FilteredStatisticsText.Text =
+            $"可见位置: {filtered.TotalCells:N0}    纳入统计: {filtered.StatisticsIncludedCells:N0}\n" +
+            $"无芯片: {filtered.NoDieCount:N0}    有芯片: {filtered.HasDieCount:N0}\n" +
+            $"Pass: {filtered.PassCount:N0}    Fail: {filtered.FailCount:N0}\n" +
+            $"自定义问题: {filtered.CustomCount:N0}\n" +
+            $"良率: {filtered.YieldPercent:F2}%";
+
         if (metadata.HeaderPass is int headerPass && headerPass != statistics.PassCount)
         {
             warnings.Add($"文件头 PASS={headerPass:N0}，重算 PASS={statistics.PassCount:N0}");
@@ -824,6 +1082,37 @@ public partial class WaferMapView : UserControl
             warnings.Add($"{pendingCount:N0} 个 Bin 符号待确认");
         }
 
+        ApplyWarnings(warnings);
+    }
+    private void UpdateSelectionStatisticsText()
+    {
+        var statistics = _session.SelectionStatistics;
+        if (statistics.TotalCells == 0)
+        {
+            SelectionStatisticsText.Text = "尚未框选单元格。";
+            return;
+        }
+
+        var binText = statistics.BinCounts.Count == 0
+            ? "各 Bin: 无"
+            : "各 Bin:\n" + string.Join(
+                "\n",
+                statistics.BinCounts
+                    .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                    .Select(pair => $"  {pair.Key}: {pair.Value:N0}"));
+
+        SelectionStatisticsText.Text =
+            $"选中总数: {statistics.TotalCells:N0}\n" +
+            $"纳入统计: {statistics.StatisticsIncludedCells:N0}\n" +
+            $"无芯片: {statistics.NoDieCount:N0}    有芯片: {statistics.HasDieCount:N0}\n" +
+            $"Pass: {statistics.PassCount:N0}    Fail: {statistics.FailCount:N0}\n" +
+            $"自定义问题: {statistics.CustomCount:N0}\n" +
+            $"选中区域良率: {statistics.YieldPercent:F2}%\n" +
+            binText;
+    }
+
+    private void ApplyWarnings(IReadOnlyCollection<string> warnings)
+    {
         if (warnings.Count == 0)
         {
             WarningText.Text = string.Empty;
@@ -834,24 +1123,6 @@ public partial class WaferMapView : UserControl
         WarningText.Text = "警告：" + string.Join("；", warnings);
         WarningStatusText.Text = string.Join(" | ", warnings);
     }
-
-    private void UpdateSelectionStatisticsText()
-    {
-        var statistics = _session.SelectionStatistics;
-        if (statistics.TotalCells == 0)
-        {
-            SelectionStatisticsText.Text = "尚未框选单元格。";
-            return;
-        }
-
-        SelectionStatisticsText.Text =
-            $"选中总数: {statistics.TotalCells:N0}\n" +
-            $"无芯片: {statistics.NoDieCount:N0}    有芯片: {statistics.HasDieCount:N0}\n" +
-            $"Pass: {statistics.PassCount:N0}    Fail: {statistics.FailCount:N0}\n" +
-            $"自定义问题: {statistics.CustomCount:N0}\n" +
-            $"选中区域良率: {statistics.YieldPercent:F2}%";
-    }
-
     private static string GetCategoryText(BinCategory category) => category switch
     {
         BinCategory.NoDie => "无芯片",

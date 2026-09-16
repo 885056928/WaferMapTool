@@ -9,18 +9,49 @@ public static class WaferMapStatisticsCalculator
         WaferMapDocument document,
         BinRuleSet rules,
         IReadOnlyCollection<int>? selectedIndices = null)
+        => CalculateCore(
+            document,
+            rules,
+            selectedIndices,
+            cellFilter: null,
+            countAllCells: selectedIndices is not null,
+            countCategoriesRegardlessOfInclusion: false);
+
+    public static WaferMapStatistics CalculateFiltered(
+        WaferMapDocument document,
+        BinRuleSet rules,
+        Func<BinRule, bool> cellFilter)
+    {
+        ArgumentNullException.ThrowIfNull(cellFilter);
+        return CalculateCore(
+            document,
+            rules,
+            selectedIndices: null,
+            cellFilter,
+            countAllCells: true,
+            countCategoriesRegardlessOfInclusion: true);
+    }
+
+    private static WaferMapStatistics CalculateCore(
+        WaferMapDocument document,
+        BinRuleSet rules,
+        IReadOnlyCollection<int>? selectedIndices,
+        Func<BinRule, bool>? cellFilter,
+        bool countAllCells,
+        bool countCategoriesRegardlessOfInclusion)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(rules);
 
         var binCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         var total = 0;
+        var includedTotal = 0;
         var noDie = 0;
         var pass = 0;
         var fail = 0;
         var custom = 0;
         var ids = document.CellSymbolIds.Span;
-        var indices = selectedIndices ?? Enumerable.Range(0, document.CellCount).ToArray();
+        IEnumerable<int> indices = selectedIndices ?? Enumerable.Range(0, document.CellCount);
 
         foreach (var index in indices)
         {
@@ -31,13 +62,28 @@ public static class WaferMapStatisticsCalculator
 
             var symbol = document.Symbols[ids[index]];
             var rule = rules.GetRule(symbol);
-            if (!rule.IncludeInStatistics)
+            if (cellFilter is not null && !cellFilter(rule))
+            {
+                continue;
+            }
+
+            if (!countAllCells && !rule.IncludeInStatistics)
             {
                 continue;
             }
 
             total++;
             binCounts[symbol] = binCounts.GetValueOrDefault(symbol) + 1;
+
+            if (rule.IncludeInStatistics)
+            {
+                includedTotal++;
+            }
+
+            if (!countCategoriesRegardlessOfInclusion && !rule.IncludeInStatistics)
+            {
+                continue;
+            }
 
             switch (rule.Category)
             {
@@ -56,13 +102,17 @@ public static class WaferMapStatisticsCalculator
             }
         }
 
+        var categoryTotal = countCategoriesRegardlessOfInclusion ? total : includedTotal;
         return new WaferMapStatistics(
             total,
             noDie,
-            total - noDie,
+            Math.Max(0, categoryTotal - noDie),
             pass,
             fail,
             custom,
-            binCounts);
+            binCounts)
+        {
+            StatisticsIncludedCells = includedTotal
+        };
     }
 }

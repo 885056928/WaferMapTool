@@ -9,6 +9,8 @@ public sealed record WaferMapStatistics(
     int CustomCount,
     IReadOnlyDictionary<string, int> BinCounts)
 {
+    public int StatisticsIncludedCells { get; init; }
+
     public double YieldPercent => HasDieCount == 0 ? 0 : PassCount * 100d / HasDieCount;
 
     public static WaferMapStatistics Empty { get; } = new(

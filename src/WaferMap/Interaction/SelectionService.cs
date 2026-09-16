@@ -19,7 +19,7 @@ public static class SelectionService
         var top = Math.Min(startY, endY);
         var bottom = Math.Max(startY, endY);
         var result = new List<int>();
-        var displaySize = RotationMath.GetDisplaySize(document.Width, document.Height, viewport.Rotation);
+        var displaySize = RotationMath.GetDisplaySize(document.Width, document.Height, viewport.Rotation, viewport.InvertX, viewport.InvertY);
 
         for (var displayY = 0; displayY < displaySize.Y; displayY++)
         {
@@ -34,7 +34,7 @@ public static class SelectionService
 
                 if (cellRight >= left && cellLeft <= right && cellBottom >= top && cellTop <= bottom)
                 {
-                    var original = RotationMath.ToOriginal(displayX, displayY, document.Width, document.Height, viewport.Rotation);
+                    var original = RotationMath.ToOriginal(displayX, displayY, document.Width, document.Height, viewport.Rotation, viewport.InvertX, viewport.InvertY);
                     result.Add(document.GetCellIndex(original.X, original.Y));
                 }
             }

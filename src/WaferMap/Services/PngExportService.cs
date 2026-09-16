@@ -26,6 +26,7 @@ public sealed record PngExportOptions
     public double ViewportCenterY { get; init; }
     public int LogicalViewportWidth { get; init; }
     public int LogicalViewportHeight { get; init; }
+    public WaferMapRenderOptions? RenderOptions { get; init; }
 }
 
 public static class PngExportService
@@ -104,12 +105,15 @@ public static class PngExportService
         var canvas = surface.Canvas;
         canvas.Clear(SKColors.White);
 
+        var renderOptions = options.RenderOptions ?? CreateRenderOptions(showCoordinates: false);
         var viewport = new ViewportState
         {
             Rotation = options.Rotation,
             Zoom = BaseCellSize * scale,
             CenterX = displaySize.X / 2d,
-            CenterY = displaySize.Y / 2d
+            CenterY = displaySize.Y / 2d,
+            InvertX = renderOptions.InvertX,
+            InvertY = renderOptions.InvertY
         };
         var renderer = new WaferMapRenderer();
         renderer.Draw(
@@ -117,7 +121,7 @@ public static class PngExportService
             document,
             rules,
             viewport,
-            CreateRenderOptions(showCoordinates: false),
+            renderOptions,
             new HashSet<int>(),
             new HashSet<int>(),
             -1,
@@ -183,12 +187,15 @@ public static class PngExportService
         var canvas = surface.Canvas;
         canvas.Clear(SKColors.White);
 
+        var renderOptions = options.RenderOptions ?? CreateRenderOptions(showCoordinates: true);
         var viewport = new ViewportState
         {
             Rotation = options.Rotation,
             Zoom = options.ViewportZoom,
             CenterX = options.ViewportCenterX,
-            CenterY = options.ViewportCenterY
+            CenterY = options.ViewportCenterY,
+            InvertX = renderOptions.InvertX,
+            InvertY = renderOptions.InvertY
         };
         var renderer = new WaferMapRenderer();
 
@@ -206,12 +213,14 @@ public static class PngExportService
                 document,
                 rules,
                 viewport,
-                CreateRenderOptions(showCoordinates: true),
+                renderOptions,
                 new HashSet<int>(),
                 new HashSet<int>(),
                 -1,
                 options.LogicalViewportWidth,
-                options.LogicalViewportHeight);
+                options.LogicalViewportHeight,
+                highlightedSymbol: null,
+                categoryVisibility: renderOptions.CategoryVisibility);
         }
         finally
         {
