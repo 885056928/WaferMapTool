@@ -56,13 +56,19 @@ public sealed class TextWaferMapParser
         var lineIndex = dataStart;
         while (lineIndex < lines.Length && matrixRows.Count < rows)
         {
-            if (string.IsNullOrWhiteSpace(lines[lineIndex]))
+            var trimmed = lines[lineIndex].Trim();
+            if (trimmed.Length == 0)
             {
                 lineIndex++;
                 continue;
             }
 
-            var row = Regex.Split(lines[lineIndex].Trim(), @"\s+");
+            if (IsTrailingFooterFragment(trimmed))
+            {
+                break;
+            }
+
+            var row = Regex.Split(trimmed, @"\s+");
             if (row.Length != columns)
             {
                 throw new WaferMapParseException(

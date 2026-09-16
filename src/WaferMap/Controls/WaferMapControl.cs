@@ -327,6 +327,11 @@ public sealed class WaferMapControl : SKElement
                 viewportHeight,
                 HighlightedSymbol,
                 CategoryVisibility);
+
+            if (_isSelecting)
+            {
+                DrawSelectionRectangle(canvas);
+            }
         }
         finally
         {
