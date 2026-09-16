@@ -132,11 +132,6 @@ public sealed class WaferMapRenderer
                 highlightedSymbol,
                 visibleBounds);
 
-            if (options.ShowGrid && viewport.Zoom >= 4)
-            {
-                DrawGrid(canvas, visibleBounds, viewport.Zoom);
-            }
-
             if (options.ShowFlat)
             {
                 DrawFlatMarker(canvas, displaySize.X, displaySize.Y, viewport, invertX, invertY);
@@ -145,6 +140,11 @@ public sealed class WaferMapRenderer
         finally
         {
             canvas.Restore();
+        }
+
+        if (options.ShowGrid && viewport.Zoom >= 4)
+        {
+            DrawGrid(canvas, viewport, visibleBounds, logicalViewportWidth, logicalViewportHeight);
         }
 
         if (options.ShowCoordinates)
@@ -314,18 +314,37 @@ public sealed class WaferMapRenderer
         }
     }
 
-    private void DrawGrid(SKCanvas canvas, SKRectI visibleBounds, double zoom)
+    private void DrawGrid(
+        SKCanvas canvas,
+        ViewportState viewport,
+        SKRectI visibleBounds,
+        int viewportWidth,
+        int viewportHeight)
     {
-        _gridPaint.StrokeWidth = 1f / (float)zoom;
+        _gridPaint.StrokeWidth = 1f;
+        var leftAxis = (float)Math.Max(0, viewport.LeftInset);
+        var topAxis = (float)Math.Max(0, viewport.TopInset);
 
-        for (var x = visibleBounds.Left; x <= visibleBounds.Right; x++)
+        for (var displayX = visibleBounds.Left; displayX <= visibleBounds.Right; displayX++)
         {
-            canvas.DrawLine(x, visibleBounds.Top, x, visibleBounds.Bottom, _gridPaint);
+            var x = (float)viewport.DisplayToScreen(displayX, 0, viewportWidth, viewportHeight).X;
+            if (x < leftAxis || x > viewportWidth)
+            {
+                continue;
+            }
+
+            canvas.DrawLine(x, topAxis, x, viewportHeight, _gridPaint);
         }
 
-        for (var y = visibleBounds.Top; y <= visibleBounds.Bottom; y++)
+        for (var displayY = visibleBounds.Top; displayY <= visibleBounds.Bottom; displayY++)
         {
-            canvas.DrawLine(visibleBounds.Left, y, visibleBounds.Right, y, _gridPaint);
+            var y = (float)viewport.DisplayToScreen(0, displayY, viewportWidth, viewportHeight).Y;
+            if (y < topAxis || y > viewportHeight)
+            {
+                continue;
+            }
+
+            canvas.DrawLine(leftAxis, y, viewportWidth, y, _gridPaint);
         }
     }
 
