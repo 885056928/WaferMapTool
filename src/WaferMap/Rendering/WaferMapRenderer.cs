@@ -11,7 +11,7 @@ public sealed class WaferMapRenderer
     private static readonly SKColor DefaultBackgroundColor = new(0x11, 0x16, 0x1C);
     private static readonly SKColor DefaultNoDieColor = new(0x2A, 0x30, 0x38);
     private static readonly SKColor DefaultFailColor = new(0xD3, 0x2F, 0x2F);
-    private static readonly SKColor GridColor = new(0x76, 0x86, 0x95, 0x78);
+    private static readonly SKColor GridColor = new(0xD8, 0xDE, 0xE4, 0xB0);
     private static readonly SKColor CoordinateColor = new(0xD5, 0xDE, 0xE8);
     private static readonly SKColor FlatColor = new(0xE8, 0xF0, 0xF7);
     private static readonly SKColor SelectionColor = new(0xFF, 0xB3, 0x00);
@@ -19,9 +19,11 @@ public sealed class WaferMapRenderer
     private static readonly SKColor HoverColor = SKColors.White;
     private static readonly SKColor AxisBackgroundColor = new(0x11, 0x16, 0x1C, 0xE6);
     private static readonly SKColor AxisBorderColor = new(0x44, 0x54, 0x63);
+    private static readonly SKColor AxisTickColor = new(0xE8, 0xEC, 0xF0);
 
     private readonly SKPaint _fillPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
     private readonly SKPaint _gridPaint = new() { Style = SKPaintStyle.Stroke, Color = GridColor, IsAntialias = false };
+    private readonly SKPaint _axisTickPaint = new() { Style = SKPaintStyle.Stroke, Color = AxisTickColor, StrokeWidth = 1f, IsAntialias = false };
     private readonly SKPaint _selectionPaint = new() { Style = SKPaintStyle.Stroke, Color = SelectionColor, IsAntialias = false };
     private readonly SKPaint _searchPaint = new() { Style = SKPaintStyle.Stroke, Color = SearchColor, IsAntialias = false };
     private readonly SKPaint _hoverPaint = new() { Style = SKPaintStyle.Stroke, Color = HoverColor, IsAntialias = false };
@@ -100,7 +102,7 @@ public sealed class WaferMapRenderer
         var colorCache = GetColorCache(rules, options);
         var invertX = viewport.InvertX || options.InvertX;
         var invertY = viewport.InvertY || options.InvertY;
-        _gridPaint.StrokeWidth = Math.Max(0.25f, 1f / (float)viewport.Zoom);
+        _gridPaint.StrokeWidth = 1f / (float)viewport.Zoom;
         var borderWidth = Math.Max(0.04f, 2f / (float)viewport.Zoom);
         _selectionPaint.StrokeWidth = borderWidth;
         _searchPaint.StrokeWidth = borderWidth;
@@ -314,7 +316,7 @@ public sealed class WaferMapRenderer
 
     private void DrawGrid(SKCanvas canvas, SKRectI visibleBounds, double zoom)
     {
-        _gridPaint.StrokeWidth = Math.Max(0.25f, 1f / (float)zoom);
+        _gridPaint.StrokeWidth = 1f / (float)zoom;
 
         for (var x = visibleBounds.Left; x <= visibleBounds.Right; x++)
         {
@@ -368,7 +370,7 @@ public sealed class WaferMapRenderer
                     continue;
                 }
 
-                canvas.DrawLine(x, topAxis - 3, x, topAxis, _axisBorderPaint);
+                canvas.DrawLine(x, topAxis - 5, x, topAxis, _axisTickPaint);
             }
 
             for (var displayY = top; displayY < bottom; displayY++)
@@ -379,7 +381,7 @@ public sealed class WaferMapRenderer
                     continue;
                 }
 
-                canvas.DrawLine(leftAxis - 3, y, leftAxis, y, _axisBorderPaint);
+                canvas.DrawLine(leftAxis - 5, y, leftAxis, y, _axisTickPaint);
             }
         }
 
@@ -392,7 +394,7 @@ public sealed class WaferMapRenderer
                 continue;
             }
 
-            canvas.DrawLine(x, topAxis - 6, x, topAxis, _axisBorderPaint);
+            canvas.DrawLine(x, topAxis - 9, x, topAxis, _axisTickPaint);
             canvas.DrawText(tick.ToString(CultureInfo.InvariantCulture), x, 15, SKTextAlign.Center, _coordinateFont, _coordinatePaint);
         }
 
@@ -405,7 +407,7 @@ public sealed class WaferMapRenderer
                 continue;
             }
 
-            canvas.DrawLine(leftAxis - 6, y, leftAxis, y, _axisBorderPaint);
+            canvas.DrawLine(leftAxis - 9, y, leftAxis, y, _axisTickPaint);
             canvas.DrawText(tick.ToString(CultureInfo.InvariantCulture), leftAxis - 7, y + 4, SKTextAlign.Right, _coordinateFont, _coordinatePaint);
         }
     }
