@@ -92,8 +92,8 @@
                         Content="下一个"
                         IsEnabled="False" />
                 <Separator />
-                <Button Content="导出 PNG" IsEnabled="False" ToolTip="导出将在导出步骤中启用" />
-                <Button Content="导出 CSV" IsEnabled="False" ToolTip="导出将在导出步骤中启用" />
+                <Button x:Name="ExportPngButton" Click="OnExportPngClick" Content="导出 PNG" IsEnabled="False" ToolTip="导出当前视图或完整地图" />
+                <Button x:Name="ExportCsvButton" Click="OnExportCsvClick" Content="导出 CSV" IsEnabled="False" ToolTip="导出包含当前显示坐标和规则状态的 CSV" />
                 <Button Content="打印" IsEnabled="False" ToolTip="打印将在预览步骤中启用" />
             </ToolBar>
         </ToolBarTray>

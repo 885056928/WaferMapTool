@@ -319,6 +319,8 @@ public partial class WaferMapView : UserControl
         var hasDocument = MapControl.Document is not null;
         SearchBox.IsEnabled = hasDocument;
         SearchButton.IsEnabled = hasDocument;
+        ExportPngButton.IsEnabled = hasDocument;
+        ExportCsvButton.IsEnabled = hasDocument;
 
         var canNavigate = _searchMatches.Count > 0;
         PreviousMatchButton.IsEnabled = canNavigate;
@@ -503,6 +505,154 @@ public partial class WaferMapView : UserControl
             ShowConfigurationError(exception.Message);
         }
     }
+
+    private void OnExportCsvClick(object sender, RoutedEventArgs e)
+    {
+        var document = MapControl.Document;
+        if (document is null)
+        {
+            return;
+        }
+
+        try
+        {
+            CommitRuleEdits();
+            ApplyRuleChanges();
+        }
+        catch (Exception exception) when (IsConfigurationException(exception))
+        {
+            ShowConfigurationError(exception.Message);
+            return;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            Filter = "CSV (*.csv)|*.csv",
+            DefaultExt = ".csv",
+            AddExtension = true,
+            FileName = CreateExportFileName(".csv")
+        };
+
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            CsvExportService.Export(
+                dialog.FileName,
+                document,
+                _session.CurrentRules,
+                MapControl.Viewport.Rotation);
+            ShowExportSuccess(dialog.FileName);
+        }
+        catch (Exception exception) when (IsExportException(exception))
+        {
+            ShowExportError(exception.Message);
+        }
+    }
+
+    private void OnExportPngClick(object sender, RoutedEventArgs e)
+    {
+        var document = MapControl.Document;
+        if (document is null)
+        {
+            return;
+        }
+
+        try
+        {
+            CommitRuleEdits();
+            ApplyRuleChanges();
+        }
+        catch (Exception exception) when (IsConfigurationException(exception))
+        {
+            ShowConfigurationError(exception.Message);
+            return;
+        }
+
+        var saveDialog = new SaveFileDialog
+        {
+            Filter = "PNG (*.png)|*.png",
+            DefaultExt = ".png",
+            AddExtension = true,
+            FileName = CreateExportFileName(".png")
+        };
+
+        if (saveDialog.ShowDialog(Window.GetWindow(this)) != true)
+        {
+            return;
+        }
+
+        var optionsDialog = new PngExportOptionsDialog();
+        if (Window.GetWindow(this) is { } owner)
+        {
+            optionsDialog.Owner = owner;
+        }
+
+        if (optionsDialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        try
+        {
+            PngExportService.Export(
+                saveDialog.FileName,
+                document,
+                _session.CurrentRules,
+                new PngExportOptions
+                {
+                    Mode = optionsDialog.ExportMode,
+                    Rotation = MapControl.Viewport.Rotation,
+                    Scale = optionsDialog.Scale,
+                    IncludeStatistics = optionsDialog.IncludeStatistics,
+                    IncludeLegend = optionsDialog.IncludeLegend,
+                    ViewportZoom = MapControl.Viewport.Zoom,
+                    ViewportCenterX = MapControl.Viewport.CenterX,
+                    ViewportCenterY = MapControl.Viewport.CenterY,
+                    LogicalViewportWidth = Math.Max(1, (int)Math.Round(MapControl.ActualWidth)),
+                    LogicalViewportHeight = Math.Max(1, (int)Math.Round(MapControl.ActualHeight))
+                });
+            ShowExportSuccess(saveDialog.FileName);
+        }
+        catch (Exception exception) when (IsExportException(exception))
+        {
+            ShowExportError(exception.Message);
+        }
+    }
+
+    private string CreateExportFileName(string extension)
+    {
+        var baseName = string.IsNullOrWhiteSpace(_session.CurrentFilePath)
+            ? "WaferMap"
+            : Path.GetFileNameWithoutExtension(_session.CurrentFilePath);
+        return $"{baseName}_export{extension}";
+    }
+
+    private void ShowExportSuccess(string path)
+        => MessageBox.Show(
+            Window.GetWindow(this),
+            $"已导出到：\n{path}",
+            "导出成功",
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+
+    private void ShowExportError(string message)
+        => MessageBox.Show(
+            Window.GetWindow(this),
+            message,
+            "导出失败",
+            MessageBoxButton.OK,
+            MessageBoxImage.Error);
+
+    private static bool IsExportException(Exception exception)
+        => exception is IOException or
+            UnauthorizedAccessException or
+            ArgumentException or
+            InvalidOperationException or
+            OverflowException;
 
     private void OnResetRulesClick(object sender, RoutedEventArgs e)
     {
