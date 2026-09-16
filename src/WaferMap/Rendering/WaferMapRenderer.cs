@@ -164,10 +164,10 @@ public sealed class WaferMapRenderer
             uint.TryParse(valueSpan, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var argb))
         {
             return new SKColor(
-                (byte)(argb >> 24),
                 (byte)(argb >> 16),
                 (byte)(argb >> 8),
-                (byte)argb);
+                (byte)argb,
+                (byte)(argb >> 24));
         }
 
         return fallback;
