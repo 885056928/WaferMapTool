@@ -151,7 +151,7 @@
                 <ColumnDefinition Width="380" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0"
+            <Border Grid.ColumnSpan="2"
                     Margin="8"
                     Background="#11161C"
                     BorderBrush="{StaticResource LineBrush}"
@@ -171,8 +171,45 @@
                 </Grid>
             </Border>
 
-            <TabControl Grid.Column="1"
-                        Margin="0,8,8,8"
+            <Button x:Name="SidePanelOpenButton"
+                    Grid.ColumnSpan="2"
+                    Panel.ZIndex="2"
+                    Width="30"
+                    Height="118"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Click="OnSidePanelToggleClick"
+                    Content="参数"
+                    FontWeight="SemiBold"
+                    ToolTip="打开右侧信息面板" />
+
+            <Grid x:Name="SidePanelRegion"
+                  Panel.ZIndex="3"
+                  Grid.ColumnSpan="2"
+                  Width="408"
+                  HorizontalAlignment="Right"
+                  Visibility="Collapsed"
+                  MouseEnter="OnSidePanelMouseEnter"
+                  MouseLeave="OnSidePanelMouseLeave">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="28" />
+                    <ColumnDefinition Width="380" />
+                </Grid.ColumnDefinitions>
+
+                <Button x:Name="SidePanelCloseButton"
+                        Grid.Column="0"
+                        Width="28"
+                        Margin="0,8,0,8"
+                        VerticalAlignment="Stretch"
+                        Click="OnSidePanelToggleClick"
+                        Content="›"
+                        FontSize="18"
+                        FontWeight="SemiBold"
+                        ToolTip="收起右侧信息面板" />
+
+                <TabControl x:Name="DetailsTabControl"
+                            Grid.Column="1"
+                            Margin="0,8,8,8"
                         Background="{StaticResource PanelBrush}"
                         BorderBrush="{StaticResource LineBrush}"
                         BorderThickness="1"
@@ -382,7 +419,8 @@
                                    TextWrapping="Wrap" />
                     </ScrollViewer>
                 </TabItem>
-            </TabControl>
+                </TabControl>
+            </Grid>
         </Grid>
 
         <StatusBar Grid.Row="2"

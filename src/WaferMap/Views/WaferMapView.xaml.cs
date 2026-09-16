@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using WaferMap.Configuration;
 using WaferMap.Interaction;
@@ -25,11 +26,14 @@ public partial class WaferMapView : UserControl
     private bool _isRebindingRules;
     private bool _isApplyingDisplayOptions = true;
     private bool _isSwitchingProfile;
+    private readonly DispatcherTimer _sidePanelHideTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     public WaferMapView()
     {
         _isApplyingDisplayOptions = true;
         InitializeComponent();
+        _sidePanelHideTimer.Tick += OnSidePanelHideTimerTick;
+        Unloaded += OnSidePanelUnloaded;
 
         ((DataGridComboBoxColumn)RulesGrid.Columns[1]).ItemsSource = Enum.GetValues<BinCategory>();
         RulesGrid.ItemsSource = _session.RuleRows;
@@ -55,6 +59,56 @@ public partial class WaferMapView : UserControl
     }
 
     public Task LoadFileAsync(string path) => LoadFileCoreAsync(path);
+
+    private void OnSidePanelToggleClick(object sender, RoutedEventArgs e)
+    {
+        if (SidePanelRegion.Visibility == Visibility.Visible)
+        {
+            CloseSidePanel();
+        }
+        else
+        {
+            OpenSidePanel();
+        }
+    }
+
+    private void OnSidePanelMouseEnter(object sender, MouseEventArgs e)
+        => _sidePanelHideTimer.Stop();
+
+    private void OnSidePanelMouseLeave(object sender, MouseEventArgs e)
+    {
+        _sidePanelHideTimer.Stop();
+        if (SidePanelRegion.Visibility == Visibility.Visible)
+        {
+            _sidePanelHideTimer.Start();
+        }
+    }
+
+    private void OnSidePanelHideTimerTick(object? sender, EventArgs e)
+    {
+        _sidePanelHideTimer.Stop();
+        if (!SidePanelRegion.IsMouseOver)
+        {
+            CloseSidePanel();
+        }
+    }
+
+    private void OnSidePanelUnloaded(object sender, RoutedEventArgs e)
+        => _sidePanelHideTimer.Stop();
+
+    private void OpenSidePanel()
+    {
+        _sidePanelHideTimer.Stop();
+        SidePanelRegion.Visibility = Visibility.Visible;
+        SidePanelOpenButton.Visibility = Visibility.Collapsed;
+    }
+
+    private void CloseSidePanel()
+    {
+        _sidePanelHideTimer.Stop();
+        SidePanelRegion.Visibility = Visibility.Collapsed;
+        SidePanelOpenButton.Visibility = Visibility.Visible;
+    }
 
     private async void OnOpenClick(object sender, RoutedEventArgs e)
         => await ShowOpenFileDialogAsync();
