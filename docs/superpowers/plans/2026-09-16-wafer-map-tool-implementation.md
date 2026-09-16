@@ -32,7 +32,7 @@
 ### Solution and launcher
 
 - Create WaferMapTool.sln.
-- Create .gitignore.
+- Create or update .gitignore.
 - Create src/Main/Main.csproj.
 - Create src/Main/App.xaml and src/Main/App.xaml.cs.
 - Create src/Main/MainWindow.xaml and src/Main/MainWindow.xaml.cs.
@@ -89,7 +89,7 @@
 ### Task 1: Scaffold the two-project solution
 
 **Files:**
-- Create .gitignore.
+- Create or update .gitignore.
 - Create WaferMapTool.sln.
 - Create src/Main/Main.csproj.
 - Create src/Main/App.xaml and App.xaml.cs.
@@ -316,7 +316,7 @@ public sealed class TextWaferMapParserTests
     }
 
     [Theory]
-    [InlineData("X : 2\nY : 1\n\n$ .\n", null)]
+    [InlineData("X : 2\nY : 1\n", null)]
     [InlineData("X : 2\nY : 1\n\n$ . K\n", 4)]
     public void Parse_InvalidRow_ThrowsWithLineNumber(string text, int? expectedLine)
     {
