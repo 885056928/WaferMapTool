@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using SkiaSharp;
@@ -36,11 +38,33 @@ public sealed class WaferMapControl : SKElement
     private Point _selectionEnd;
     private int? _lastHoveredIndex;
     private bool _renderPending;
+    private readonly TextBlock _cellToolTipText = new()
+    {
+        FontFamily = new FontFamily("Microsoft YaHei UI"),
+        FontSize = 12,
+        Foreground = Brushes.White,
+        TextWrapping = TextWrapping.NoWrap
+    };
+    private readonly ToolTip _cellToolTip = new()
+    {
+        Placement = PlacementMode.Relative,
+        PlacementTarget = null,
+        HorizontalOffset = 16,
+        VerticalOffset = 18,
+        StaysOpen = true,
+        HasDropShadow = true,
+        Padding = new Thickness(9, 7, 9, 7),
+        Background = new SolidColorBrush(Color.FromRgb(0x18, 0x21, 0x2B)),
+        BorderBrush = new SolidColorBrush(Color.FromRgb(0x48, 0x68, 0x7A)),
+        Foreground = Brushes.White
+    };
 
     public WaferMapControl()
     {
         Focusable = true;
         ClipToBounds = true;
+        _cellToolTip.PlacementTarget = this;
+        _cellToolTip.Content = _cellToolTipText;
 
         MouseWheel += OnMouseWheel;
         MouseMove += OnMouseMove;
@@ -97,7 +121,11 @@ public sealed class WaferMapControl : SKElement
         }
     }
 
-    public ViewportState Viewport { get; } = new();
+    public ViewportState Viewport { get; } = new()
+    {
+        LeftInset = WaferMapLayout.LeftAxisWidth,
+        TopInset = WaferMapLayout.TopAxisHeight
+    };
 
     public string ActiveProfileName
     {
@@ -378,6 +406,7 @@ public sealed class WaferMapControl : SKElement
     private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         Focus();
+        HideCellToolTip();
     }
 
     private void OnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -388,6 +417,7 @@ public sealed class WaferMapControl : SKElement
     private void OnMouseDown(object sender, MouseButtonEventArgs e)
     {
         Focus();
+        HideCellToolTip();
 
         if (_logicalViewportWidth <= 0 || _logicalViewportHeight <= 0 || Document is null)
         {
@@ -429,6 +459,7 @@ public sealed class WaferMapControl : SKElement
     {
         if (_isPanning)
         {
+            HideCellToolTip();
             var position = e.GetPosition(this);
             Viewport.PanBy(position.X - _lastPanPoint.X, position.Y - _lastPanPoint.Y);
             _lastPanPoint = position;
@@ -440,13 +471,15 @@ public sealed class WaferMapControl : SKElement
 
         if (_isSelecting)
         {
+            HideCellToolTip();
             _selectionEnd = e.GetPosition(this);
             RequestRender();
             e.Handled = true;
             return;
         }
 
-        RaiseCellHovered(HitTestIndex(e.GetPosition(this)));
+        var mousePosition = e.GetPosition(this);
+        RaiseCellHovered(HitTestIndex(mousePosition), mousePosition);
     }
 
     private void OnMouseLeave(object sender, MouseEventArgs e)
@@ -457,8 +490,14 @@ public sealed class WaferMapControl : SKElement
         }
     }
 
+    private void HideCellToolTip()
+    {
+        _cellToolTip.IsOpen = false;
+        _lastHoveredIndex = null;
+    }
     private void EndInteraction(MouseButton button)
     {
+        HideCellToolTip();
         if (_isPanning && _panButton == button)
         {
             _isPanning = false;
@@ -498,10 +537,16 @@ public sealed class WaferMapControl : SKElement
                 _logicalViewportWidth,
                 _logicalViewportHeight);
 
-    private void RaiseCellHovered(int? cellIndex)
+    private void RaiseCellHovered(int? cellIndex, Point? mousePosition = null)
     {
         if (_lastHoveredIndex == cellIndex)
         {
+            if (cellIndex is not null && mousePosition is { } samePosition && _cellToolTip.IsOpen)
+            {
+                _cellToolTip.HorizontalOffset = samePosition.X + 16;
+                _cellToolTip.VerticalOffset = samePosition.Y + 18;
+            }
+
             return;
         }
 
@@ -509,6 +554,7 @@ public sealed class WaferMapControl : SKElement
         RequestRender();
         if (cellIndex is not { } index || Document is null || (uint)index >= (uint)Document.CellCount)
         {
+            HideCellToolTip();
             CellHovered?.Invoke(this, new CellHoveredEventArgs(null, -1, -1, string.Empty, BinCategory.NoDie, string.Empty));
             return;
         }
@@ -525,7 +571,7 @@ public sealed class WaferMapControl : SKElement
             Viewport.InvertY);
         var symbol = Document.GetSymbol(x, y);
         var rule = Rules.GetRule(symbol);
-        CellHovered?.Invoke(this, new CellHoveredEventArgs(
+        var eventArgs = new CellHoveredEventArgs(
             index,
             x,
             y,
@@ -535,9 +581,35 @@ public sealed class WaferMapControl : SKElement
             display.X,
             display.Y,
             rule.IncludeInStatistics,
-            ActiveProfileName));
+            ActiveProfileName);
+        CellHovered?.Invoke(this, eventArgs);
+
+        if (mousePosition is { } tooltipPosition)
+        {
+            _cellToolTipText.Text = FormatCellToolTip(eventArgs);
+            _cellToolTip.HorizontalOffset = tooltipPosition.X + 16;
+            _cellToolTip.VerticalOffset = tooltipPosition.Y + 18;
+            _cellToolTip.IsOpen = true;
+        }
     }
 
+    public static string FormatCellToolTip(CellHoveredEventArgs info)
+        => string.Join(
+            Environment.NewLine,
+            $"Bin: {info.Symbol}",
+            $"分类: {GetCategoryText(info.Category)}",
+            $"显示名称: {info.DisplayName}",
+            $"原始文件坐标: ({info.X}, {info.Y})",
+            $"晶圆地图坐标: ({info.DisplayX}, {info.DisplayY})",
+            $"参与统计: {(info.IncludeInStatistics ? "是" : "否")}");
+
+    private static string GetCategoryText(BinCategory category) => category switch
+    {
+        BinCategory.NoDie => "无芯片",
+        BinCategory.Pass => "Pass",
+        BinCategory.Fail => "Fail",
+        _ => "自定义"
+    };
     private void DrawSelectionRectangle(SKCanvas canvas)
     {
         var left = (float)Math.Min(_selectionStart.X, _selectionEnd.X);

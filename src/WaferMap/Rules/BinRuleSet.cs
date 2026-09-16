@@ -102,7 +102,7 @@ public sealed class BinRuleSet
                     Category = BinCategory.Custom,
                     DisplayName = "已挑芯片",
                     ColorHex = "#4C8DFF",
-                    IncludeInStatistics = false,
+                    ExcludeFromYield = true,
                     IsConfirmed = true
                 },
                 _ => CreateFailureRule(symbol, failColorIndex)

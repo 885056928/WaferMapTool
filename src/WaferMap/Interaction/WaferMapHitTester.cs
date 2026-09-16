@@ -15,7 +15,8 @@ public static class WaferMapHitTester
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(viewport);
 
-        if (viewportWidth <= 0 || viewportHeight <= 0 || viewport.Zoom <= 0)
+        if (viewportWidth <= 0 || viewportHeight <= 0 || viewport.Zoom <= 0 ||
+            screenX < viewport.LeftInset || screenY < viewport.TopInset)
         {
             return null;
         }

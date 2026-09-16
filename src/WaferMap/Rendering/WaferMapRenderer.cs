@@ -17,6 +17,8 @@ public sealed class WaferMapRenderer
     private static readonly SKColor SelectionColor = new(0xFF, 0xB3, 0x00);
     private static readonly SKColor SearchColor = new(0x00, 0xE5, 0xFF);
     private static readonly SKColor HoverColor = SKColors.White;
+    private static readonly SKColor AxisBackgroundColor = new(0x11, 0x16, 0x1C, 0xE6);
+    private static readonly SKColor AxisBorderColor = new(0x44, 0x54, 0x63);
 
     private readonly SKPaint _fillPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
     private readonly SKPaint _gridPaint = new() { Style = SKPaintStyle.Stroke, Color = GridColor, IsAntialias = false };
@@ -31,7 +33,9 @@ public sealed class WaferMapRenderer
         IsAntialias = true
     };
     private readonly SKPaint _coordinatePaint = new() { Style = SKPaintStyle.Fill, Color = CoordinateColor, IsAntialias = true };
-    private readonly SKFont _coordinateFont = new(SKTypeface.Default, 9);
+    private readonly SKPaint _axisBackgroundPaint = new() { Style = SKPaintStyle.Fill, Color = AxisBackgroundColor, IsAntialias = false };
+    private readonly SKPaint _axisBorderPaint = new() { Style = SKPaintStyle.Stroke, Color = AxisBorderColor, StrokeWidth = 1f, IsAntialias = false };
+    private readonly SKFont _coordinateFont = new(SKTypeface.Default, 10);
 
     private BinRuleSet? _cachedRules;
     private int _cachedRulesRevision = -1;
@@ -103,6 +107,7 @@ public sealed class WaferMapRenderer
         _hoverPaint.StrokeWidth = borderWidth;
 
         canvas.Save();
+        canvas.ClipRect(new SKRect((float)viewport.LeftInset, (float)viewport.TopInset, logicalViewportWidth, logicalViewportHeight));
         try
         {
             var matrix = viewport.CreateCanvasMatrix(logicalViewportWidth, logicalViewportHeight);
@@ -130,11 +135,6 @@ public sealed class WaferMapRenderer
                 DrawGrid(canvas, visibleBounds, viewport.Zoom);
             }
 
-            if (options.ShowCoordinates && viewport.Zoom >= 12)
-            {
-                DrawCoordinates(canvas, document, viewport, visibleBounds, invertX, invertY);
-            }
-
             if (options.ShowFlat)
             {
                 DrawFlatMarker(canvas, displaySize.X, displaySize.Y, viewport, invertX, invertY);
@@ -143,6 +143,11 @@ public sealed class WaferMapRenderer
         finally
         {
             canvas.Restore();
+        }
+
+        if (options.ShowCoordinates)
+        {
+            DrawCoordinateAxes(canvas, viewport, displaySize.X, displaySize.Y, logicalViewportWidth, logicalViewportHeight, visibleBounds);
         }
     }
 
@@ -322,40 +327,63 @@ public sealed class WaferMapRenderer
         }
     }
 
-    private void DrawCoordinates(
+    private void DrawCoordinateAxes(
         SKCanvas canvas,
-        WaferMapDocument document,
         ViewportState viewport,
-        SKRectI visibleBounds,
-        bool invertX,
-        bool invertY)
+        int displayWidth,
+        int displayHeight,
+        int viewportWidth,
+        int viewportHeight,
+        SKRectI visibleBounds)
     {
-        _coordinateFont.Size = Math.Max(0.2f, 9f / (float)viewport.Zoom);
-        var baselineOffset = _coordinateFont.Size * 0.35f;
-
-        for (var displayY = visibleBounds.Top; displayY < visibleBounds.Bottom; displayY++)
+        if (displayWidth <= 0 || displayHeight <= 0 || viewportWidth <= 0 || viewportHeight <= 0)
         {
-            for (var displayX = visibleBounds.Left; displayX < visibleBounds.Right; displayX++)
+            return;
+        }
+
+        var leftAxis = (float)Math.Max(0, viewport.LeftInset);
+        var topAxis = (float)Math.Max(0, viewport.TopInset);
+        if (leftAxis <= 0 || topAxis <= 0)
+        {
+            return;
+        }
+
+        var right = Math.Clamp(visibleBounds.Right, 0, displayWidth);
+        var bottom = Math.Clamp(visibleBounds.Bottom, 0, displayHeight);
+        var left = Math.Clamp(visibleBounds.Left, 0, displayWidth);
+        var top = Math.Clamp(visibleBounds.Top, 0, displayHeight);
+
+        canvas.DrawRect(0, 0, viewportWidth, topAxis, _axisBackgroundPaint);
+        canvas.DrawRect(0, topAxis, leftAxis, viewportHeight - topAxis, _axisBackgroundPaint);
+        canvas.DrawLine(leftAxis, 0, leftAxis, viewportHeight, _axisBorderPaint);
+        canvas.DrawLine(0, topAxis, viewportWidth, topAxis, _axisBorderPaint);
+
+        var xTicks = CoordinateAxisTicks.CreateTicks(left, right, viewport.Zoom, minimumSpacing: 64);
+        foreach (var tick in xTicks)
+        {
+            var x = (float)viewport.DisplayToScreen(tick + 0.5, top + 0.5, viewportWidth, viewportHeight).X;
+            if (x < leftAxis + 10 || x > viewportWidth - 8)
             {
-                var original = RotationMath.ToOriginal(
-                    displayX,
-                    displayY,
-                    document.Width,
-                    document.Height,
-                    viewport.Rotation,
-                    invertX,
-                    invertY);
-                canvas.DrawText(
-                    $"{original.X},{original.Y}",
-                    displayX + 0.5f,
-                    displayY + 0.5f + baselineOffset,
-                    SKTextAlign.Center,
-                    _coordinateFont,
-                    _coordinatePaint);
+                continue;
             }
+
+            canvas.DrawLine(x, topAxis - 5, x, topAxis, _axisBorderPaint);
+            canvas.DrawText(tick.ToString(CultureInfo.InvariantCulture), x, 15, SKTextAlign.Center, _coordinateFont, _coordinatePaint);
+        }
+
+        var yTicks = CoordinateAxisTicks.CreateTicks(top, bottom, viewport.Zoom, minimumSpacing: 56);
+        foreach (var tick in yTicks)
+        {
+            var y = (float)viewport.DisplayToScreen(left + 0.5, tick + 0.5, viewportWidth, viewportHeight).Y;
+            if (y < topAxis + 9 || y > viewportHeight - 8)
+            {
+                continue;
+            }
+
+            canvas.DrawLine(leftAxis - 5, y, leftAxis, y, _axisBorderPaint);
+            canvas.DrawText(tick.ToString(CultureInfo.InvariantCulture), leftAxis - 7, y + 4, SKTextAlign.Right, _coordinateFont, _coordinatePaint);
         }
     }
-
     private void DrawFlatMarker(
         SKCanvas canvas,
         int displayWidth,
