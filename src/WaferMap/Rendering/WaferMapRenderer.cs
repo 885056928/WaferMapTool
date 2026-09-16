@@ -358,29 +358,54 @@ public sealed class WaferMapRenderer
         canvas.DrawLine(leftAxis, 0, leftAxis, viewportHeight, _axisBorderPaint);
         canvas.DrawLine(0, topAxis, viewportWidth, topAxis, _axisBorderPaint);
 
+        if (viewport.Zoom >= 4)
+        {
+            for (var displayX = left; displayX < right; displayX++)
+            {
+                var x = (float)viewport.DisplayToScreen(displayX, top, viewportWidth, viewportHeight).X;
+                if (x < leftAxis || x > viewportWidth)
+                {
+                    continue;
+                }
+
+                canvas.DrawLine(x, topAxis - 3, x, topAxis, _axisBorderPaint);
+            }
+
+            for (var displayY = top; displayY < bottom; displayY++)
+            {
+                var y = (float)viewport.DisplayToScreen(left, displayY, viewportWidth, viewportHeight).Y;
+                if (y < topAxis || y > viewportHeight)
+                {
+                    continue;
+                }
+
+                canvas.DrawLine(leftAxis - 3, y, leftAxis, y, _axisBorderPaint);
+            }
+        }
+
         var xTicks = CoordinateAxisTicks.CreateTicks(left, right, viewport.Zoom, minimumSpacing: 64);
         foreach (var tick in xTicks)
         {
-            var x = (float)viewport.DisplayToScreen(tick + 0.5, top + 0.5, viewportWidth, viewportHeight).X;
-            if (x < leftAxis + 10 || x > viewportWidth - 8)
+            var x = (float)viewport.DisplayToScreen(tick, top, viewportWidth, viewportHeight).X;
+            if (x < leftAxis + 6 || x > viewportWidth - 8)
             {
                 continue;
             }
 
-            canvas.DrawLine(x, topAxis - 5, x, topAxis, _axisBorderPaint);
+            canvas.DrawLine(x, topAxis - 6, x, topAxis, _axisBorderPaint);
             canvas.DrawText(tick.ToString(CultureInfo.InvariantCulture), x, 15, SKTextAlign.Center, _coordinateFont, _coordinatePaint);
         }
 
         var yTicks = CoordinateAxisTicks.CreateTicks(top, bottom, viewport.Zoom, minimumSpacing: 56);
         foreach (var tick in yTicks)
         {
-            var y = (float)viewport.DisplayToScreen(left + 0.5, tick + 0.5, viewportWidth, viewportHeight).Y;
-            if (y < topAxis + 9 || y > viewportHeight - 8)
+            var y = (float)viewport.DisplayToScreen(left, tick, viewportWidth, viewportHeight).Y;
+            if (y < topAxis + 6 || y > viewportHeight - 8)
             {
                 continue;
             }
 
-            canvas.DrawLine(leftAxis - 5, y, leftAxis, y, _axisBorderPaint);
+            canvas.DrawLine(leftAxis - 6, y, leftAxis, y, _axisBorderPaint);
             canvas.DrawText(tick.ToString(CultureInfo.InvariantCulture), leftAxis - 7, y + 4, SKTextAlign.Right, _coordinateFont, _coordinatePaint);
         }
     }
