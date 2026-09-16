@@ -1,0 +1,86 @@
+using WaferMap.Models;
+
+namespace WaferMap.ViewModels;
+
+public sealed class BinRuleViewModel : ObservableObject
+{
+    private BinCategory _category;
+    private string _displayName;
+    private string _colorHex;
+    private bool _isVisible;
+    private bool _includeInStatistics;
+    private bool _isConfirmed;
+
+    public BinRuleViewModel(BinRule rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+
+        Symbol = rule.Symbol;
+        _category = rule.Category;
+        _displayName = rule.DisplayName;
+        _colorHex = rule.ColorHex;
+        _isVisible = rule.IsVisible;
+        _includeInStatistics = rule.IncludeInStatistics;
+        _isConfirmed = rule.IsConfirmed;
+    }
+
+    public string Symbol { get; }
+
+    public BinCategory Category
+    {
+        get => _category;
+        set { if (SetProperty(ref _category, value)) Changed?.Invoke(this, EventArgs.Empty); }
+    }
+
+    public string DisplayName
+    {
+        get => _displayName;
+        set { if (SetProperty(ref _displayName, value ?? string.Empty)) Changed?.Invoke(this, EventArgs.Empty); }
+    }
+
+    public string ColorHex
+    {
+        get => _colorHex;
+        set { if (SetProperty(ref _colorHex, value ?? string.Empty)) Changed?.Invoke(this, EventArgs.Empty); }
+    }
+
+    public bool IsVisible
+    {
+        get => _isVisible;
+        set { if (SetProperty(ref _isVisible, value)) Changed?.Invoke(this, EventArgs.Empty); }
+    }
+
+    public bool IncludeInStatistics
+    {
+        get => _includeInStatistics;
+        set { if (SetProperty(ref _includeInStatistics, value)) Changed?.Invoke(this, EventArgs.Empty); }
+    }
+
+    public bool IsConfirmed
+    {
+        get => _isConfirmed;
+        set
+        {
+            if (SetProperty(ref _isConfirmed, value))
+            {
+                RaisePropertyChanged(nameof(StatusText));
+                Changed?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
+
+    public string StatusText => IsConfirmed ? "已确认" : "待确认";
+
+    public event EventHandler? Changed;
+
+    public BinRule ToRule() => new()
+    {
+        Symbol = Symbol,
+        Category = Category,
+        DisplayName = DisplayName,
+        ColorHex = ColorHex,
+        IsVisible = IsVisible,
+        IncludeInStatistics = IncludeInStatistics,
+        IsConfirmed = IsConfirmed
+    };
+}
