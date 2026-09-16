@@ -8,4 +8,8 @@ public sealed record WaferMapMetadata(
     int? HeaderPass,
     int? HeaderFail,
     int Columns,
-    int Rows);
+    int Rows)
+{
+    public IReadOnlyDictionary<string, string> AdditionalHeaders { get; init; } =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+}

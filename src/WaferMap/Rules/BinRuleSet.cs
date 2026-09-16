@@ -14,7 +14,6 @@ public sealed class BinRuleSet
     private readonly Dictionary<string, BinRule> _rules = new(StringComparer.Ordinal);
 
     public IReadOnlyDictionary<string, BinRule> Rules => _rules;
-
     public int Revision { get; private set; }
 
     public static BinRuleSet CreateDefault() => new();
@@ -33,7 +32,9 @@ public sealed class BinRuleSet
         return this;
     }
 
-    public BinRuleSet MergeDiscoveredSymbols(IEnumerable<string> symbols)
+    public BinRuleSet MergeDiscoveredSymbols(
+        IEnumerable<string> symbols,
+        WaferMapFormat format = WaferMapFormat.Classic)
     {
         ArgumentNullException.ThrowIfNull(symbols);
 
@@ -45,7 +46,7 @@ public sealed class BinRuleSet
                 continue;
             }
 
-            var rule = CreateDefaultRule(symbol, failIndex);
+            var rule = CreateDefaultRule(symbol, format, failIndex);
             if (rule.Category == BinCategory.Fail)
             {
                 failIndex++;
@@ -70,31 +71,72 @@ public sealed class BinRuleSet
 
     public BinRuleSet Clone() => new BinRuleSet().ReplaceRules(_rules.Values);
 
-    private static BinRule CreateDefaultRule(string symbol, int failColorIndex = 0) => symbol switch
+    private static BinRule CreateDefaultRule(
+        string symbol,
+        WaferMapFormat format = WaferMapFormat.Classic,
+        int failColorIndex = 0)
     {
-        "." => new BinRule
+        if (format == WaferMapFormat.RowData)
         {
-            Symbol = ".",
-            Category = BinCategory.NoDie,
-            DisplayName = "No die",
-            ColorHex = "#2A3038",
-            IsConfirmed = true
-        },
-        "$" => new BinRule
-        {
-            Symbol = "$",
-            Category = BinCategory.Pass,
-            DisplayName = "Pass",
-            ColorHex = "#55B96A",
-            IsConfirmed = true
-        },
-        _ => new BinRule
-        {
-            Symbol = symbol,
-            Category = BinCategory.Fail,
-            DisplayName = symbol,
-            ColorHex = FailPalette[failColorIndex % FailPalette.Length],
-            IsConfirmed = false
+            return symbol switch
+            {
+                "___" => new BinRule
+                {
+                    Symbol = symbol,
+                    Category = BinCategory.NoDie,
+                    DisplayName = "无芯片",
+                    ColorHex = "#2A3038",
+                    IsConfirmed = true
+                },
+                "001" => new BinRule
+                {
+                    Symbol = symbol,
+                    Category = BinCategory.Pass,
+                    DisplayName = "Pass",
+                    ColorHex = "#55B96A",
+                    IsConfirmed = true
+                },
+                "$$$" => new BinRule
+                {
+                    Symbol = symbol,
+                    Category = BinCategory.Custom,
+                    DisplayName = "已挑芯片",
+                    ColorHex = "#4C8DFF",
+                    IncludeInStatistics = false,
+                    IsConfirmed = true
+                },
+                _ => CreateFailureRule(symbol, failColorIndex)
+            };
         }
+
+        return symbol switch
+        {
+            "." => new BinRule
+            {
+                Symbol = ".",
+                Category = BinCategory.NoDie,
+                DisplayName = "No die",
+                ColorHex = "#2A3038",
+                IsConfirmed = true
+            },
+            "$" => new BinRule
+            {
+                Symbol = "$",
+                Category = BinCategory.Pass,
+                DisplayName = "Pass",
+                ColorHex = "#55B96A",
+                IsConfirmed = true
+            },
+            _ => CreateFailureRule(symbol, failColorIndex)
+        };
+    }
+
+    private static BinRule CreateFailureRule(string symbol, int failColorIndex) => new()
+    {
+        Symbol = symbol,
+        Category = BinCategory.Fail,
+        DisplayName = symbol,
+        ColorHex = FailPalette[failColorIndex % FailPalette.Length],
+        IsConfirmed = false
     };
 }

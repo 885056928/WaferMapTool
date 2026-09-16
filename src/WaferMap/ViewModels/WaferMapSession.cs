@@ -97,7 +97,7 @@ public sealed class WaferMapSession : ObservableObject
         var text = await File.ReadAllTextAsync(path);
         var document = await Task.Run(() => _parser.Parse(text));
 
-        var rules = CreateRules(document.Symbols);
+        var rules = CreateRules(document.Symbols, document.Format);
         CurrentFilePath = Path.GetFullPath(path);
         CurrentDocument = document;
         _selectedIndices = Array.Empty<int>();
@@ -242,7 +242,7 @@ public sealed class WaferMapSession : ObservableObject
         var rules = BinRuleSet.CreateDefault();
         if (CurrentDocument is not null)
         {
-            rules.MergeDiscoveredSymbols(CurrentDocument.Symbols);
+            rules.MergeDiscoveredSymbols(CurrentDocument.Symbols, CurrentDocument.Format);
         }
 
         UpdateActiveProfileRules(rules);
@@ -259,7 +259,7 @@ public sealed class WaferMapSession : ObservableObject
 
     private BinRuleSet ActiveProfileRules()
     {
-        var rules = CreateRules(CurrentDocument?.Symbols);
+        var rules = CreateRules(CurrentDocument?.Symbols, CurrentDocument?.Format ?? WaferMapFormat.Classic);
         return rules;
     }
 
@@ -290,7 +290,7 @@ public sealed class WaferMapSession : ObservableObject
                 rule => rule.IsVisible && CategoryVisibility.IsVisible(rule.Category));
     }
 
-    private BinRuleSet CreateRules(IEnumerable<string>? symbols)
+    private BinRuleSet CreateRules(IEnumerable<string>? symbols, WaferMapFormat format = WaferMapFormat.Classic)
     {
         var profile = ActiveProfile();
         var rules = BinRuleSet.CreateDefault().ReplaceRules(
@@ -299,7 +299,7 @@ public sealed class WaferMapSession : ObservableObject
 
         if (symbols is not null)
         {
-            rules.MergeDiscoveredSymbols(symbols);
+            rules.MergeDiscoveredSymbols(symbols, format);
         }
 
         return rules;

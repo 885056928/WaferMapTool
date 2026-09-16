@@ -13,6 +13,13 @@ public sealed class TextWaferMapParser
     public WaferMapDocument Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        return RowDataWaferMapParser.CanParse(text)
+            ? new RowDataWaferMapParser().Parse(text)
+            : ParseClassic(text);
+    }
+
+    private WaferMapDocument ParseClassic(string text)
+    {
         var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         var headers = new Dictionary<string, (string Value, int Line)>(StringComparer.OrdinalIgnoreCase);
 
@@ -138,7 +145,7 @@ public sealed class TextWaferMapParser
             columns,
             rows);
 
-        return new WaferMapDocument(metadata, symbols, cellIds);
+        return new WaferMapDocument(metadata, symbols, cellIds, WaferMapFormat.Classic);
     }
 
     private static bool IsTrailingFooterFragment(string value)

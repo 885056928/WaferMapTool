@@ -7,14 +7,17 @@ public sealed class WaferMapDocument
     public WaferMapDocument(
         WaferMapMetadata metadata,
         IReadOnlyList<string> symbols,
-        ushort[] cellSymbolIds)
+        ushort[] cellSymbolIds,
+        WaferMapFormat format = WaferMapFormat.Classic)
     {
         Metadata = metadata;
         Symbols = symbols.ToArray();
         _cellSymbolIds = cellSymbolIds;
+        Format = format;
     }
 
     public WaferMapMetadata Metadata { get; }
+    public WaferMapFormat Format { get; }
     public int Width => Metadata.Columns;
     public int Height => Metadata.Rows;
     public int CellCount => Width * Height;

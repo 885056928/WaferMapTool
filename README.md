@@ -19,6 +19,11 @@ dotnet build .\WaferMapTool.sln -c Release
 dotnet run --project .\src\Main\Main.csproj -c Release
 ```
 
+## Supported text formats
+
+- Classic: X/Y header followed by a whitespace-separated matrix.
+- RowData: COLCT/ROWCT headers followed by `RowData:` matrix rows. Default semantics are `___` = no die, `001` = Pass, and `$$$` = picked die excluded from Pass/Fail and yield statistics.
+
 ## Open a map
 
 Use 打开, drag a .txt WaferMap onto the window, or pass a file path:

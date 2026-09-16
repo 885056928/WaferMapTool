@@ -1039,14 +1039,23 @@ public partial class WaferMapView : UserControl
         }
 
         var metadata = document.Metadata;
+        var extraHeaders = metadata.AdditionalHeaders.Count == 0
+            ? string.Empty
+            : "\n" + string.Join(
+                "\n",
+                metadata.AdditionalHeaders
+                    .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+                    .Select(pair => $"{pair.Key}: {pair.Value}"));
+
         FileSummaryText.Text =
+            $"格式: {document.Format}\n" +
             $"设备: {DisplayValue(metadata.Device)}\n" +
             $"Lot No: {DisplayValue(metadata.LotNo)}\n" +
             $"Wafer ID: {DisplayValue(metadata.WaferId)}\n" +
             $"Flat Zone: {DisplayValue(metadata.FlatZone)}\n" +
             $"坐标范围: X 0-{document.Width - 1}, Y 0-{document.Height - 1}\n" +
-            $"文件: {_session.CurrentFilePath}";
-
+            $"文件: {_session.CurrentFilePath}" +
+            extraHeaders;
         HeaderStatisticsText.Text =
             $"PASS: {DisplayCount(metadata.HeaderPass)}    FAIL: {DisplayCount(metadata.HeaderFail)}";
 
@@ -1055,7 +1064,7 @@ public partial class WaferMapView : UserControl
             $"矩阵位置: {document.CellCount:N0}    纳入统计: {statistics.StatisticsIncludedCells:N0}\n" +
             $"无芯片: {statistics.NoDieCount:N0}    有芯片: {statistics.HasDieCount:N0}\n" +
             $"Pass: {statistics.PassCount:N0}    Fail: {statistics.FailCount:N0}\n" +
-            $"自定义问题: {statistics.CustomCount:N0}\n" +
+            $"自定义分类: {statistics.CustomCount:N0}\n" +
             $"良率: {statistics.YieldPercent:F2}%";
 
         var filtered = _session.FilteredStatistics;
@@ -1063,7 +1072,7 @@ public partial class WaferMapView : UserControl
             $"可见位置: {filtered.TotalCells:N0}    纳入统计: {filtered.StatisticsIncludedCells:N0}\n" +
             $"无芯片: {filtered.NoDieCount:N0}    有芯片: {filtered.HasDieCount:N0}\n" +
             $"Pass: {filtered.PassCount:N0}    Fail: {filtered.FailCount:N0}\n" +
-            $"自定义问题: {filtered.CustomCount:N0}\n" +
+            $"自定义分类: {filtered.CustomCount:N0}\n" +
             $"良率: {filtered.YieldPercent:F2}%";
 
         if (metadata.HeaderPass is int headerPass && headerPass != statistics.PassCount)
@@ -1106,7 +1115,7 @@ public partial class WaferMapView : UserControl
             $"纳入统计: {statistics.StatisticsIncludedCells:N0}\n" +
             $"无芯片: {statistics.NoDieCount:N0}    有芯片: {statistics.HasDieCount:N0}\n" +
             $"Pass: {statistics.PassCount:N0}    Fail: {statistics.FailCount:N0}\n" +
-            $"自定义问题: {statistics.CustomCount:N0}\n" +
+            $"自定义分类: {statistics.CustomCount:N0}\n" +
             $"选中区域良率: {statistics.YieldPercent:F2}%\n" +
             binText;
     }
