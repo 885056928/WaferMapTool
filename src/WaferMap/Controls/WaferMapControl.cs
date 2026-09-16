@@ -1,0 +1,529 @@
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using SkiaSharp;
+using SkiaSharp.Views.Desktop;
+using SkiaSharp.Views.WPF;
+using WaferMap.Interaction;
+using WaferMap.Models;
+using WaferMap.Rendering;
+using WaferMap.Rules;
+
+namespace WaferMap.Controls;
+
+public sealed class WaferMapControl : SKElement
+{
+    private static readonly SKColor DefaultBackgroundColor = new(0x11, 0x16, 0x1C);
+
+    private WaferMapDocument? _document;
+    private BinRuleSet _rules = BinRuleSet.CreateDefault();
+    private InteractionMode _interactionMode;
+    private IReadOnlySet<int> _selectedIndices = new HashSet<int>();
+    private IReadOnlySet<int> _searchMatches = new HashSet<int>();
+    private string? _highlightedSymbol;
+    private int _logicalViewportWidth;
+    private int _logicalViewportHeight;
+    private bool _needsInitialFit;
+    private bool _isPanning;
+    private MouseButton _panButton;
+    private Point _lastPanPoint;
+    private bool _isSelecting;
+    private Point _selectionStart;
+    private Point _selectionEnd;
+    private int? _lastHoveredIndex;
+
+    public WaferMapControl()
+    {
+        Focusable = true;
+        ClipToBounds = true;
+
+        MouseWheel += OnMouseWheel;
+        MouseMove += OnMouseMove;
+        MouseLeftButtonDown += OnMouseLeftButtonDown;
+        MouseLeftButtonUp += OnMouseLeftButtonUp;
+        MouseDown += OnMouseDown;
+        MouseUp += OnMouseUp;
+        SizeChanged += OnSizeChanged;
+        MouseLeave += OnMouseLeave;
+    }
+
+    public WaferMapDocument? Document
+    {
+        get => _document;
+        set
+        {
+            if (ReferenceEquals(_document, value))
+            {
+                return;
+            }
+
+            _document = value;
+            _needsInitialFit = value is not null;
+            _lastHoveredIndex = null;
+            CancelInteraction();
+            TryInitialFit();
+            InvalidateVisual();
+        }
+    }
+
+    public BinRuleSet Rules
+    {
+        get => _rules;
+        set
+        {
+            _rules = value ?? throw new ArgumentNullException(nameof(value));
+            InvalidateVisual();
+        }
+    }
+
+    public WaferMapRenderOptions RenderOptions { get; } = new();
+
+    public ViewportState Viewport { get; } = new();
+
+    public InteractionMode InteractionMode
+    {
+        get => _interactionMode;
+        set
+        {
+            if (_interactionMode == value)
+            {
+                return;
+            }
+
+            _interactionMode = value;
+            CancelInteraction();
+            Cursor = value == InteractionMode.Pan ? Cursors.SizeAll : Cursors.Cross;
+            InvalidateVisual();
+        }
+    }
+
+    public IReadOnlySet<int> SelectedIndices
+    {
+        get => _selectedIndices;
+        set
+        {
+            _selectedIndices = value ?? throw new ArgumentNullException(nameof(value));
+            InvalidateVisual();
+        }
+    }
+
+    public IReadOnlySet<int> SearchMatches
+    {
+        get => _searchMatches;
+        set
+        {
+            _searchMatches = value ?? throw new ArgumentNullException(nameof(value));
+            InvalidateVisual();
+        }
+    }
+
+    public string? HighlightedSymbol
+    {
+        get => _highlightedSymbol;
+        set
+        {
+            if (string.Equals(_highlightedSymbol, value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _highlightedSymbol = value;
+            InvalidateVisual();
+        }
+    }
+
+    public string RotationText => $"{(int)Viewport.Rotation}°";
+
+    public event EventHandler<CellHoveredEventArgs>? CellHovered;
+    public event EventHandler<SelectionChangedEventArgs>? SelectionChanged;
+    public event EventHandler? ViewportChanged;
+
+    public void FitToView()
+    {
+        if (!TryInitialFit(force: true))
+        {
+            _needsInitialFit = Document is not null;
+        }
+    }
+
+    public void ZoomBy(double factor)
+    {
+        if (factor <= 0 || double.IsNaN(factor) || double.IsInfinity(factor))
+        {
+            return;
+        }
+
+        if (_logicalViewportWidth <= 0 || _logicalViewportHeight <= 0)
+        {
+            return;
+        }
+
+        Viewport.ZoomAt(
+            _logicalViewportWidth / 2d,
+            _logicalViewportHeight / 2d,
+            _logicalViewportWidth,
+            _logicalViewportHeight,
+            factor);
+        RaiseViewportChanged();
+        InvalidateVisual();
+    }
+
+    public void RotateClockwise()
+    {
+        var oldDisplaySize = Document is null
+            ? new CellCoordinate(0, 0)
+            : RotationMath.GetDisplaySize(Document.Width, Document.Height, Viewport.Rotation);
+
+        Viewport.Rotation = Viewport.Rotation switch
+        {
+            RotationAngle.Degrees0 => RotationAngle.Degrees90,
+            RotationAngle.Degrees90 => RotationAngle.Degrees180,
+            RotationAngle.Degrees180 => RotationAngle.Degrees270,
+            _ => RotationAngle.Degrees0
+        };
+
+        if (Document is not null)
+        {
+            var newDisplaySize = RotationMath.GetDisplaySize(Document.Width, Document.Height, Viewport.Rotation);
+            if (oldDisplaySize != newDisplaySize)
+            {
+                _needsInitialFit = true;
+                TryInitialFit(notify: false, force: true);
+            }
+        }
+
+        RaiseViewportChanged();
+        InvalidateVisual();
+    }
+
+    public void CenterOnCell(int cellIndex, double minimumZoom = 12)
+    {
+        if (Document is null || (uint)cellIndex >= (uint)Document.CellCount)
+        {
+            return;
+        }
+
+        var x = cellIndex % Document.Width;
+        var y = cellIndex / Document.Width;
+        var display = RotationMath.ToDisplay(x, y, Document.Width, Document.Height, Viewport.Rotation);
+
+        Viewport.CenterX = display.X + 0.5;
+        Viewport.CenterY = display.Y + 0.5;
+        if (!double.IsNaN(minimumZoom) && !double.IsInfinity(minimumZoom) && minimumZoom > 0)
+        {
+            Viewport.Zoom = Math.Max(Viewport.Zoom, Math.Min(minimumZoom, 32));
+        }
+
+        _needsInitialFit = false;
+        RaiseViewportChanged();
+        InvalidateVisual();
+    }
+
+    protected override void OnPaintSurface(SKPaintSurfaceEventArgs e)
+    {
+        base.OnPaintSurface(e);
+
+        var canvas = e.Surface.Canvas;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        canvas.Save();
+        try
+        {
+            // SKElement already scales when IgnorePixelScaling is enabled. For the
+            // default mode, apply DPI here so logical rendering and input match.
+            if (!IgnorePixelScaling)
+            {
+                canvas.Scale(
+                    Math.Max(0.01f, (float)dpi.DpiScaleX),
+                    Math.Max(0.01f, (float)dpi.DpiScaleY));
+            }
+
+            if (Document is null)
+            {
+                canvas.Clear(WaferMapRenderer.ParseColor(RenderOptions.BackgroundColor, DefaultBackgroundColor));
+                return;
+            }
+
+            var viewportWidth = _logicalViewportWidth > 0
+                ? _logicalViewportWidth
+                : Math.Max(1, (int)Math.Round(ActualWidth));
+            var viewportHeight = _logicalViewportHeight > 0
+                ? _logicalViewportHeight
+                : Math.Max(1, (int)Math.Round(ActualHeight));
+
+            new WaferMapRenderer().Draw(
+                canvas,
+                Document,
+                Rules,
+                Viewport,
+                RenderOptions,
+                SelectedIndices,
+                SearchMatches,
+                _lastHoveredIndex ?? -1,
+                viewportWidth,
+                viewportHeight,
+                HighlightedSymbol);
+
+            if (_isSelecting)
+            {
+                DrawSelectionRectangle(canvas);
+            }
+        }
+        finally
+        {
+            canvas.Restore();
+        }
+    }
+
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        _logicalViewportWidth = Math.Max(0, (int)Math.Round(ActualWidth));
+        _logicalViewportHeight = Math.Max(0, (int)Math.Round(ActualHeight));
+        TryInitialFit();
+        InvalidateVisual();
+    }
+
+    private void OnMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (_logicalViewportWidth <= 0 || _logicalViewportHeight <= 0)
+        {
+            return;
+        }
+
+        var position = e.GetPosition(this);
+        var factor = Math.Pow(1.15, e.Delta / 120d);
+        Viewport.ZoomAt(position.X, position.Y, _logicalViewportWidth, _logicalViewportHeight, factor);
+        RaiseViewportChanged();
+        InvalidateVisual();
+        e.Handled = true;
+    }
+
+    private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        Focus();
+    }
+
+    private void OnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        EndInteraction(MouseButton.Left);
+    }
+
+    private void OnMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        Focus();
+
+        if (_logicalViewportWidth <= 0 || _logicalViewportHeight <= 0 || Document is null)
+        {
+            return;
+        }
+
+        if (e.ChangedButton == MouseButton.Left && InteractionMode == InteractionMode.Select)
+        {
+            _isSelecting = true;
+            _selectionStart = e.GetPosition(this);
+            _selectionEnd = _selectionStart;
+            CaptureMouse();
+            InvalidateVisual();
+            e.Handled = true;
+            return;
+        }
+
+        var canPan = e.ChangedButton == MouseButton.Middle ||
+            (e.ChangedButton == MouseButton.Left && InteractionMode == InteractionMode.Pan);
+        if (!canPan)
+        {
+            return;
+        }
+
+        _isPanning = true;
+        _panButton = e.ChangedButton;
+        _lastPanPoint = e.GetPosition(this);
+        CaptureMouse();
+        Cursor = Cursors.SizeAll;
+        e.Handled = true;
+    }
+
+    private void OnMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        EndInteraction(e.ChangedButton);
+    }
+
+    private void OnMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_isPanning)
+        {
+            var position = e.GetPosition(this);
+            Viewport.PanBy(position.X - _lastPanPoint.X, position.Y - _lastPanPoint.Y);
+            _lastPanPoint = position;
+            RaiseViewportChanged();
+            InvalidateVisual();
+            e.Handled = true;
+            return;
+        }
+
+        if (_isSelecting)
+        {
+            _selectionEnd = e.GetPosition(this);
+            InvalidateVisual();
+            e.Handled = true;
+            return;
+        }
+
+        RaiseCellHovered(HitTestIndex(e.GetPosition(this)));
+    }
+
+    private void OnMouseLeave(object sender, MouseEventArgs e)
+    {
+        if (!_isPanning && !_isSelecting)
+        {
+            RaiseCellHovered(null);
+        }
+    }
+
+    private void EndInteraction(MouseButton button)
+    {
+        if (_isPanning && _panButton == button)
+        {
+            _isPanning = false;
+            ReleaseMouseCapture();
+            Cursor = InteractionMode == InteractionMode.Pan ? Cursors.SizeAll : Cursors.Cross;
+            InvalidateVisual();
+            return;
+        }
+
+        if (_isSelecting && button == MouseButton.Left && Document is not null)
+        {
+            var indices = SelectionService.GetIndices(
+                Document,
+                Viewport,
+                _selectionStart.X,
+                _selectionStart.Y,
+                _selectionEnd.X,
+                _selectionEnd.Y,
+                _logicalViewportWidth,
+                _logicalViewportHeight);
+            _isSelecting = false;
+            ReleaseMouseCapture();
+            SelectedIndices = new HashSet<int>(indices);
+            SelectionChanged?.Invoke(this, new SelectionChangedEventArgs(indices));
+            InvalidateVisual();
+        }
+    }
+
+    private int? HitTestIndex(Point point)
+    {
+        if (Document is null || _logicalViewportWidth <= 0 || _logicalViewportHeight <= 0)
+        {
+            return null;
+        }
+
+        var display = Viewport.ScreenToDisplay(
+            point.X,
+            point.Y,
+            _logicalViewportWidth,
+            _logicalViewportHeight);
+        var displaySize = RotationMath.GetDisplaySize(Document.Width, Document.Height, Viewport.Rotation);
+        var displayX = (int)Math.Floor(display.X);
+        var displayY = (int)Math.Floor(display.Y);
+        if ((uint)displayX >= (uint)displaySize.X || (uint)displayY >= (uint)displaySize.Y)
+        {
+            return null;
+        }
+
+        var original = RotationMath.ToOriginal(
+            displayX,
+            displayY,
+            Document.Width,
+            Document.Height,
+            Viewport.Rotation);
+        return Document.GetCellIndex(original.X, original.Y);
+    }
+
+    private void RaiseCellHovered(int? cellIndex)
+    {
+        if (_lastHoveredIndex == cellIndex)
+        {
+            return;
+        }
+
+        _lastHoveredIndex = cellIndex;
+        InvalidateVisual();
+        if (cellIndex is not { } index || Document is null || (uint)index >= (uint)Document.CellCount)
+        {
+            CellHovered?.Invoke(this, new CellHoveredEventArgs(null, -1, -1, string.Empty, BinCategory.NoDie, string.Empty));
+            return;
+        }
+
+        var x = index % Document.Width;
+        var y = index / Document.Width;
+        var symbol = Document.GetSymbol(x, y);
+        var rule = Rules.GetRule(symbol);
+        CellHovered?.Invoke(this, new CellHoveredEventArgs(index, x, y, symbol, rule.Category, rule.DisplayName));
+    }
+
+    private void DrawSelectionRectangle(SKCanvas canvas)
+    {
+        var left = (float)Math.Min(_selectionStart.X, _selectionEnd.X);
+        var top = (float)Math.Min(_selectionStart.Y, _selectionEnd.Y);
+        var right = (float)Math.Max(_selectionStart.X, _selectionEnd.X);
+        var bottom = (float)Math.Max(_selectionStart.Y, _selectionEnd.Y);
+        var rect = new SKRect(left, top, right, bottom);
+
+        using var fillPaint = new SKPaint
+        {
+            Style = SKPaintStyle.Fill,
+            Color = new SKColor(0x00, 0xE5, 0xFF, 40)
+        };
+        using var borderPaint = new SKPaint
+        {
+            Style = SKPaintStyle.Stroke,
+            Color = new SKColor(0x00, 0xE5, 0xFF),
+            StrokeWidth = 1.5f,
+            IsAntialias = true
+        };
+
+        canvas.DrawRect(rect, fillPaint);
+        canvas.DrawRect(rect, borderPaint);
+    }
+
+    private bool TryInitialFit(bool notify = true, bool force = false)
+    {
+        if ((!force && !_needsInitialFit) || Document is null || _logicalViewportWidth <= 0 || _logicalViewportHeight <= 0)
+        {
+            return false;
+        }
+
+        var displaySize = RotationMath.GetDisplaySize(Document.Width, Document.Height, Viewport.Rotation);
+        Viewport.Fit(displaySize.X, displaySize.Y, _logicalViewportWidth, _logicalViewportHeight);
+        _needsInitialFit = false;
+        if (notify)
+        {
+            RaiseViewportChanged();
+            InvalidateVisual();
+        }
+
+        return true;
+    }
+
+    private void CancelInteraction()
+    {
+        _isPanning = false;
+        _isSelecting = false;
+        if (IsMouseCaptured)
+        {
+            ReleaseMouseCapture();
+        }
+    }
+
+    private void RaiseViewportChanged()
+        => ViewportChanged?.Invoke(this, EventArgs.Empty);
+}
+
+public sealed record CellHoveredEventArgs(
+    int? CellIndex,
+    int X,
+    int Y,
+    string Symbol,
+    BinCategory Category,
+    string DisplayName);
+
+public sealed record SelectionChangedEventArgs(IReadOnlyList<int> CellIndices);
