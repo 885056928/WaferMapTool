@@ -407,26 +407,24 @@ public sealed class WaferMapRenderer
         var xTicks = CoordinateAxisTicks.CreateTicks(left, right, viewport.Zoom, minimumSpacing: 64);
         foreach (var tick in xTicks)
         {
-            var x = (float)viewport.DisplayToScreen(tick, top, viewportWidth, viewportHeight).X;
+            var x = (float)viewport.DisplayToScreen(tick + 0.5, top, viewportWidth, viewportHeight).X;
             if (x < leftAxis + 6 || x > viewportWidth - 8)
             {
                 continue;
             }
 
-            canvas.DrawLine(x, topAxis - 9, x, topAxis, _axisTickPaint);
             canvas.DrawText(tick.ToString(CultureInfo.InvariantCulture), x, 15, SKTextAlign.Center, _coordinateFont, _coordinatePaint);
         }
 
         var yTicks = CoordinateAxisTicks.CreateTicks(top, bottom, viewport.Zoom, minimumSpacing: 56);
         foreach (var tick in yTicks)
         {
-            var y = (float)viewport.DisplayToScreen(left, tick, viewportWidth, viewportHeight).Y;
+            var y = (float)viewport.DisplayToScreen(left, tick + 0.5, viewportWidth, viewportHeight).Y;
             if (y < topAxis + 6 || y > viewportHeight - 8)
             {
                 continue;
             }
 
-            canvas.DrawLine(leftAxis - 9, y, leftAxis, y, _axisTickPaint);
             canvas.DrawText(tick.ToString(CultureInfo.InvariantCulture), leftAxis - 7, y + 4, SKTextAlign.Right, _coordinateFont, _coordinatePaint);
         }
     }
