@@ -188,6 +188,90 @@ public sealed class PngExportServiceTests
     }
 
     [Fact]
+    public void Export_FullMapScale3_RendersCellsAtRequestedScale()
+    {
+        var path = CreateTempPath("scale-3.png");
+        var document = CreateDocument(1, 1, ["A"], [0]);
+        var rules = BinRuleSet.CreateDefault().ReplaceRules(
+        [
+            CreateRule("A", "#FF0000")
+        ]);
+
+        PngExportService.Export(
+            path,
+            document,
+            rules,
+            RotationAngle.Degrees0,
+            scale: 3,
+            includeStatistics: false,
+            includeLegend: false);
+
+        using var image = Decode(path);
+        Assert.Equal(108, image.Width);
+        var y = image.Height / 2;
+        var redPixelCount = Enumerable.Range(0, image.Width)
+            .Count(x =>
+            {
+                var color = image.GetPixel(x, y);
+                return color.Red > 240 && color.Green < 10 && color.Blue < 10;
+            });
+        Assert.True(redPixelCount >= 27, $"Scale 3 rendered only {redPixelCount} red pixels across the cell center.");
+    }
+
+    [Fact]
+    public void Export_LegendPanel_ExpandsForLongDisplayName()
+    {
+        var path = CreateTempPath("long-legend.png");
+        var document = CreateDocument(1, 1, ["A"], [0]);
+        var rules = BinRuleSet.CreateDefault().ReplaceRules(
+        [
+            new BinRule
+            {
+                Symbol = "A",
+                Category = BinCategory.Fail,
+                DisplayName = new string('W', 200),
+                ColorHex = "#FF0000",
+                IsVisible = true,
+                IncludeInStatistics = true
+            }
+        ]);
+
+        PngExportService.Export(
+            path,
+            document,
+            rules,
+            RotationAngle.Degrees0,
+            scale: 1,
+            includeStatistics: false,
+            includeLegend: true);
+
+        using var image = Decode(path);
+        Assert.True(image.Width > 600);
+    }
+
+    [Fact]
+    public void Export_LegendPanel_ExpandsForManyRules()
+    {
+        var path = CreateTempPath("large-legend.png");
+        var document = CreateDocument(1, 1, ["A"], [0]);
+        var rules = BinRuleSet.CreateDefault().ReplaceRules(
+            Enumerable.Range(0, 40)
+                .Select(index => CreateRule($"B{index}", "#FF0000")));
+
+        PngExportService.Export(
+            path,
+            document,
+            rules,
+            RotationAngle.Degrees0,
+            scale: 1,
+            includeStatistics: false,
+            includeLegend: true);
+
+        using var image = Decode(path);
+        Assert.True(image.Height > 1000);
+    }
+
+    [Fact]
     public void Export_RejectsNonPositiveScale()
     {
         var document = CreateDocument(1, 1);

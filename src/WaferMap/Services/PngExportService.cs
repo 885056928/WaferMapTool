@@ -94,9 +94,10 @@ public static class PngExportService
         var padding = BasePadding * scale;
         var mapWidth = checked(displaySize.X * BaseCellSize * scale + padding * 2);
         var desiredMapHeight = checked(displaySize.Y * BaseCellSize * scale + padding * 2);
-        var height = Math.Max(desiredMapHeight, MinimumHeight * scale);
         var statisticsWidth = options.IncludeStatistics ? BaseSidePanelWidth * scale : 0;
-        var legendWidth = options.IncludeLegend ? BaseSidePanelWidth * scale : 0;
+        var legendWidth = options.IncludeLegend ? GetLegendPanelWidth(rules, scale) : 0;
+        var legendHeight = options.IncludeLegend ? GetLegendPanelHeight(rules, scale) : 0;
+        var height = Math.Max(Math.Max(desiredMapHeight, MinimumHeight * scale), legendHeight);
         var width = checked(mapWidth + statisticsWidth + legendWidth);
 
         var surface = CreateSurface(width, height);
@@ -105,9 +106,11 @@ public static class PngExportService
 
         var viewport = new ViewportState
         {
-            Rotation = options.Rotation
+            Rotation = options.Rotation,
+            Zoom = BaseCellSize * scale,
+            CenterX = displaySize.X / 2d,
+            CenterY = displaySize.Y / 2d
         };
-        viewport.Fit(displaySize.X, displaySize.Y, mapWidth, height, padding);
         var renderer = new WaferMapRenderer();
         renderer.Draw(
             canvas,
@@ -169,9 +172,12 @@ public static class PngExportService
         var mapWidth = checked(options.LogicalViewportWidth * scale);
         var mapHeight = checked(options.LogicalViewportHeight * scale);
         var statisticsWidth = options.IncludeStatistics ? BaseSidePanelWidth * scale : 0;
-        var legendWidth = options.IncludeLegend ? BaseSidePanelWidth * scale : 0;
+        var legendWidth = options.IncludeLegend ? GetLegendPanelWidth(rules, scale) : 0;
+        var legendHeight = options.IncludeLegend ? GetLegendPanelHeight(rules, scale) : 0;
         var hasPanels = statisticsWidth > 0 || legendWidth > 0;
-        var height = hasPanels ? Math.Max(mapHeight, MinimumHeight * scale) : mapHeight;
+        var height = hasPanels
+            ? Math.Max(Math.Max(mapHeight, MinimumHeight * scale), legendHeight)
+            : mapHeight;
         var width = checked(mapWidth + statisticsWidth + legendWidth);
         var surface = CreateSurface(width, height);
         var canvas = surface.Canvas;
@@ -227,6 +233,36 @@ public static class PngExportService
 
         return surface;
     }
+
+    private static int GetLegendPanelWidth(BinRuleSet rules, int scale)
+    {
+        using var titleFont = new SKFont(SKTypeface.Default, 18 * scale);
+        using var font = new SKFont(SKTypeface.Default, 14 * scale);
+        var maximumTextWidth = titleFont.MeasureText("图例");
+
+        foreach (var rule in GetVisibleLegendRules(rules))
+        {
+            var text = $"{rule.Symbol}  {rule.DisplayName}";
+            maximumTextWidth = Math.Max(
+                maximumTextWidth,
+                26 * scale + font.MeasureText(text));
+        }
+
+        var requiredWidth = (int)Math.Ceiling(maximumTextWidth + BasePadding * 2 * scale);
+        return Math.Max(BaseSidePanelWidth * scale, requiredWidth);
+    }
+
+    private static int GetLegendPanelHeight(BinRuleSet rules, int scale)
+    {
+        var entryCount = GetVisibleLegendRules(rules).Length;
+        return checked((32 + entryCount * 28) * scale + BasePadding * 2 * scale);
+    }
+
+    private static BinRule[] GetVisibleLegendRules(BinRuleSet rules)
+        => rules.Rules.Values
+            .Where(rule => rule.IsVisible)
+            .OrderBy(rule => rule.Symbol, StringComparer.Ordinal)
+            .ToArray();
 
     private static SKSurface CreateSurface(int width, int height)
     {
@@ -310,10 +346,7 @@ public static class PngExportService
         using var font = new SKFont(SKTypeface.Default, 14 * scale);
         canvas.DrawText("图例", x, y, SKTextAlign.Left, titleFont, textPaint);
 
-        var entries = rules.Rules.Values
-            .Where(rule => rule.IsVisible)
-            .OrderBy(rule => rule.Symbol, StringComparer.Ordinal)
-            .ToArray();
+        var entries = GetVisibleLegendRules(rules);
         var rowTop = y + 24 * scale;
 
         for (var index = 0; index < entries.Length; index++)
