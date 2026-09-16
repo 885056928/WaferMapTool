@@ -126,6 +126,47 @@ public sealed class WaferPrintServiceTests
         });
     }
 
+    [Fact]
+    public void CreateDocument_LegendSwatchesUseDiuCoordinatesAndAlignWithLabels()
+    {
+        RunInSta(() =>
+        {
+            var document = CreateDocument(2, 2);
+            var rules = BinRuleSet.CreateDefault().MergeDiscoveredSymbols(document.Symbols);
+
+            var fixedDocument = WaferPrintService.CreateDocument(
+                document,
+                rules,
+                RotationAngle.Degrees0,
+                CreateA4(),
+                landscape: false);
+
+            var page = Assert.IsType<FixedPage>(Assert.Single(fixedDocument.Pages).Child);
+            var passColor = Assert.IsType<Color>(ColorConverter.ConvertFromString("#55B96A"));
+            var swatch = Assert.Single(
+                GetVisuals<Border>(page),
+                border => border.Background is SolidColorBrush brush && brush.Color == passColor);
+            var label = Assert.Single(
+                GetVisuals<TextBlock>(page),
+                text => text.Text.StartsWith("$  Pass", StringComparison.Ordinal));
+            const double pixelToDiu = 96d / 88d;
+
+            var swatchLeft = Canvas.GetLeft(swatch);
+            var swatchTop = Canvas.GetTop(swatch);
+            var labelLeft = Canvas.GetLeft(label);
+            var labelTop = Canvas.GetTop(label);
+            var legendLeft = page.Width - (40 + 180) * pixelToDiu;
+            var legendRight = page.Width - 40 * pixelToDiu;
+
+            Assert.InRange(labelLeft - swatchLeft, 20 * pixelToDiu - 0.01, 20 * pixelToDiu + 0.01);
+            Assert.InRange(swatchTop - labelTop, 2 * pixelToDiu - 0.01, 2 * pixelToDiu + 0.01);
+            Assert.True(swatchLeft >= legendLeft - 0.01);
+            Assert.True(swatchLeft + swatch.Width <= legendRight + 0.01);
+            Assert.Equal(14 * pixelToDiu, swatch.Width, precision: 6);
+            Assert.Equal(14 * pixelToDiu, swatch.Height, precision: 6);
+        });
+    }
+
     private static WaferMapDocument CreateDocument(int width, int height)
     {
         var symbols = new[] { ".", "$", "K" };

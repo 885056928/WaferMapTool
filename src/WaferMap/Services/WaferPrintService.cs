@@ -331,8 +331,8 @@ public static class WaferPrintService
                 BorderBrush = Brushes.Gray,
                 BorderThickness = new Thickness(1)
             };
-            Canvas.SetLeft(swatch, leftPixels);
-            Canvas.SetTop(swatch, rowTop + 2);
+            Canvas.SetLeft(swatch, leftPixels * PixelToDiu);
+            Canvas.SetTop(swatch, (rowTop + 2) * PixelToDiu);
             canvas.Children.Add(swatch);
 
             var count = statistics.BinCounts.TryGetValue(rule.Symbol, out var binCount) ? binCount : 0;
