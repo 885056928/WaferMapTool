@@ -23,13 +23,41 @@ public sealed class BinRuleSetTests
     }
 
     [Fact]
-    public void GetRule_UndiscoveredSymbol_UsesRawCodeAsFailRule()
+    public void MergeDiscoveredSymbols_DefaultsConfirmationState()
     {
-        var rule = BinRuleSet.CreateDefault().GetRule("F2");
+        var rules = BinRuleSet.CreateDefault().MergeDiscoveredSymbols(new[] { ".", "$", "K" });
 
-        Assert.Equal("F2", rule.Symbol);
-        Assert.Equal("F2", rule.DisplayName);
-        Assert.Equal(BinCategory.Fail, rule.Category);
+        Assert.True(rules.GetRule(".").IsConfirmed);
+        Assert.True(rules.GetRule("$").IsConfirmed);
+        Assert.False(rules.GetRule("K").IsConfirmed);
+    }
+
+    [Fact]
+    public void GetRule_UndiscoveredSymbol_UsesUnconfirmedFailRuleWithDefaultColor()
+    {
+        var discovered = BinRuleSet.CreateDefault().MergeDiscoveredSymbols(new[] { "K" }).GetRule("K");
+        var fallback = BinRuleSet.CreateDefault().GetRule("F2");
+
+        Assert.Equal("F2", fallback.Symbol);
+        Assert.Equal("F2", fallback.DisplayName);
+        Assert.Equal(BinCategory.Fail, fallback.Category);
+        Assert.False(fallback.IsConfirmed);
+        Assert.Equal(discovered.ColorHex, fallback.ColorHex);
+    }
+
+    [Fact]
+    public void Clone_PreservesConfirmationState()
+    {
+        var rule = new BinRule
+        {
+            Symbol = "K",
+            Category = BinCategory.Fail,
+            IsConfirmed = true
+        };
+
+        var clone = rule.Clone();
+
+        Assert.True(clone.IsConfirmed);
     }
 
     [Fact]

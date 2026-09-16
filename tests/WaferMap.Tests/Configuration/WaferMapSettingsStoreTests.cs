@@ -60,6 +60,28 @@ public sealed class WaferMapSettingsStoreTests
     }
 
     [Fact]
+    public void SaveAndLoad_RoundTripsRuleConfirmationState()
+    {
+        InTemporaryDirectory(directory =>
+        {
+            var path = Path.Combine(directory, "settings.json");
+            var store = new WaferMapSettingsStore(path);
+            var settings = WaferMapSettings.CreateDefault();
+            settings.ActiveProfile.BinRules.Add(new BinRule
+            {
+                Symbol = "K",
+                Category = BinCategory.Custom,
+                IsConfirmed = true
+            });
+
+            store.Save(settings);
+            var loaded = store.Load();
+
+            Assert.True(loaded.ActiveProfile.BinRules.Single().IsConfirmed);
+        });
+    }
+
+    [Fact]
     public void ExportAndImportProfile_RoundTripsConfiguredProfile()
     {
         InTemporaryDirectory(directory =>
@@ -80,7 +102,8 @@ public sealed class WaferMapSettingsStoreTests
                 Symbol = "F2",
                 Category = BinCategory.Custom,
                 DisplayName = "Foreign particle",
-                ColorHex = "#654321"
+                ColorHex = "#654321",
+                IsConfirmed = true
             });
 
             store.ExportProfile(profile, path);
@@ -92,6 +115,7 @@ public sealed class WaferMapSettingsStoreTests
             Assert.Equal("F2", imported.BinRules.Single().Symbol);
             Assert.Equal(BinCategory.Custom, imported.BinRules.Single().Category);
             Assert.Equal("Foreign particle", imported.BinRules.Single().DisplayName);
+            Assert.True(imported.BinRules.Single().IsConfirmed);
         });
     }
 

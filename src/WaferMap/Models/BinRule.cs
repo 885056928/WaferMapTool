@@ -8,6 +8,7 @@ public sealed class BinRule
     public string ColorHex { get; set; } = "#D32F2F";
     public bool IsVisible { get; set; } = true;
     public bool IncludeInStatistics { get; set; } = true;
+    public bool IsConfirmed { get; set; }
 
     public BinRule Clone() => new()
     {
@@ -16,6 +17,7 @@ public sealed class BinRule
         DisplayName = DisplayName,
         ColorHex = ColorHex,
         IsVisible = IsVisible,
-        IncludeInStatistics = IncludeInStatistics
+        IncludeInStatistics = IncludeInStatistics,
+        IsConfirmed = IsConfirmed
     };
 }

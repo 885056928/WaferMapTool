@@ -42,30 +42,11 @@ public sealed class BinRuleSet
                 continue;
             }
 
-            var rule = symbol switch
+            var rule = CreateDefaultRule(symbol, failIndex);
+            if (rule.Category == BinCategory.Fail)
             {
-                "." => new BinRule
-                {
-                    Symbol = ".",
-                    Category = BinCategory.NoDie,
-                    DisplayName = "No die",
-                    ColorHex = "#2A3038"
-                },
-                "$" => new BinRule
-                {
-                    Symbol = "$",
-                    Category = BinCategory.Pass,
-                    DisplayName = "Pass",
-                    ColorHex = "#55B96A"
-                },
-                _ => new BinRule
-                {
-                    Symbol = symbol,
-                    Category = BinCategory.Fail,
-                    DisplayName = symbol,
-                    ColorHex = FailPalette[failIndex++ % FailPalette.Length]
-                }
-            };
+                failIndex++;
+            }
 
             _rules[symbol] = rule;
         }
@@ -80,30 +61,36 @@ public sealed class BinRuleSet
             return rule;
         }
 
-        return symbol switch
-        {
-            "." => new BinRule
-            {
-                Symbol = ".",
-                Category = BinCategory.NoDie,
-                DisplayName = "No die",
-                ColorHex = "#2A3038"
-            },
-            "$" => new BinRule
-            {
-                Symbol = "$",
-                Category = BinCategory.Pass,
-                DisplayName = "Pass",
-                ColorHex = "#55B96A"
-            },
-            _ => new BinRule
-            {
-                Symbol = symbol,
-                Category = BinCategory.Fail,
-                DisplayName = symbol
-            }
-        };
+        return CreateDefaultRule(symbol);
     }
 
     public BinRuleSet Clone() => new BinRuleSet().ReplaceRules(_rules.Values);
+
+    private static BinRule CreateDefaultRule(string symbol, int failColorIndex = 0) => symbol switch
+    {
+        "." => new BinRule
+        {
+            Symbol = ".",
+            Category = BinCategory.NoDie,
+            DisplayName = "No die",
+            ColorHex = "#2A3038",
+            IsConfirmed = true
+        },
+        "$" => new BinRule
+        {
+            Symbol = "$",
+            Category = BinCategory.Pass,
+            DisplayName = "Pass",
+            ColorHex = "#55B96A",
+            IsConfirmed = true
+        },
+        _ => new BinRule
+        {
+            Symbol = symbol,
+            Category = BinCategory.Fail,
+            DisplayName = symbol,
+            ColorHex = FailPalette[failColorIndex % FailPalette.Length],
+            IsConfirmed = false
+        }
+    };
 }
