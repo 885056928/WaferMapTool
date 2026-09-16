@@ -1,0 +1,11 @@
+<UserControl x:Class="WaferMap.Views.WaferMapView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="#11161C">
+        <TextBlock HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   Foreground="#EAF0F6"
+                   FontSize="22"
+                   Text="WaferMap" />
+    </Grid>
+</UserControl>
