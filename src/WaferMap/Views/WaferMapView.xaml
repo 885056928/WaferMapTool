@@ -214,12 +214,17 @@
                           Panel.ZIndex="2"
                           Width="30"
                           Height="118"
+                          Padding="0"
                           HorizontalAlignment="Right"
                           VerticalAlignment="Center"
                           Click="OnSidePanelToggleClick"
-                          Content="参数"
                           FontWeight="SemiBold"
-                          ToolTip="打开右侧信息面板" />
+                          ToolTip="打开右侧信息面板">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock HorizontalAlignment="Center" Text="参" />
+                    <TextBlock HorizontalAlignment="Center" Text="数" />
+                </StackPanel>
+            </ToggleButton>
 
             <Grid x:Name="SidePanelRegion"
                   Panel.ZIndex="3"
