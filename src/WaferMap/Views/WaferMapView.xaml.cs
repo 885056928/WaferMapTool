@@ -62,15 +62,18 @@ public partial class WaferMapView : UserControl
 
     private void OnSidePanelToggleClick(object sender, RoutedEventArgs e)
     {
-        if (SidePanelRegion.Visibility == Visibility.Visible)
-        {
-            CloseSidePanel();
-        }
-        else
+        if (SidePanelToggleButton.IsChecked == true)
         {
             OpenSidePanel();
         }
+        else
+        {
+            CloseSidePanel();
+        }
     }
+
+    private void OnSidePanelCloseClick(object sender, RoutedEventArgs e)
+        => CloseSidePanel();
 
     private void OnSidePanelMouseEnter(object sender, MouseEventArgs e)
         => _sidePanelHideTimer.Stop();
@@ -99,15 +102,17 @@ public partial class WaferMapView : UserControl
     private void OpenSidePanel()
     {
         _sidePanelHideTimer.Stop();
+        SidePanelToggleButton.IsChecked = true;
         SidePanelRegion.Visibility = Visibility.Visible;
-        SidePanelOpenButton.Visibility = Visibility.Collapsed;
+        SidePanelToggleButton.Visibility = Visibility.Collapsed;
     }
 
     private void CloseSidePanel()
     {
         _sidePanelHideTimer.Stop();
+        SidePanelToggleButton.IsChecked = false;
         SidePanelRegion.Visibility = Visibility.Collapsed;
-        SidePanelOpenButton.Visibility = Visibility.Visible;
+        SidePanelToggleButton.Visibility = Visibility.Visible;
     }
 
     private async void OnOpenClick(object sender, RoutedEventArgs e)

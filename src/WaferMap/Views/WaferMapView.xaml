@@ -26,6 +26,44 @@
             <Setter Property="BorderBrush" Value="#465565" />
         </Style>
 
+        <Style TargetType="{x:Type ToggleButton}">
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="Background" Value="#25313D" />
+            <Setter Property="BorderBrush" Value="#465565" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                        <Border x:Name="ToggleBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="3">
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              ContentSource="Content" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ToggleBorder" Property="Background" Value="#2B3A48" />
+                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="ToggleBorder" Property="Background" Value="#0E7490" />
+                                <Setter TargetName="ToggleBorder" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style TargetType="TextBox">
             <Setter Property="Padding" Value="7,4" />
             <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
@@ -171,17 +209,17 @@
                 </Grid>
             </Border>
 
-            <Button x:Name="SidePanelOpenButton"
-                    Grid.ColumnSpan="2"
-                    Panel.ZIndex="2"
-                    Width="30"
-                    Height="118"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Center"
-                    Click="OnSidePanelToggleClick"
-                    Content="参数"
-                    FontWeight="SemiBold"
-                    ToolTip="打开右侧信息面板" />
+            <ToggleButton x:Name="SidePanelToggleButton"
+                          Grid.ColumnSpan="2"
+                          Panel.ZIndex="2"
+                          Width="30"
+                          Height="118"
+                          HorizontalAlignment="Right"
+                          VerticalAlignment="Center"
+                          Click="OnSidePanelToggleClick"
+                          Content="参数"
+                          FontWeight="SemiBold"
+                          ToolTip="打开右侧信息面板" />
 
             <Grid x:Name="SidePanelRegion"
                   Panel.ZIndex="3"
@@ -201,7 +239,7 @@
                         Width="28"
                         Margin="0,8,0,8"
                         VerticalAlignment="Stretch"
-                        Click="OnSidePanelToggleClick"
+                        Click="OnSidePanelCloseClick"
                         Content="›"
                         FontSize="18"
                         FontWeight="SemiBold"
