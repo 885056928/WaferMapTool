@@ -4,7 +4,7 @@ Windows WPF WaferMap viewer.
 
 ## Architecture
 
-- `Main` is the startup project and owns the window, toolbar, settings panel, status bar, dialogs, print preview, and all UI interactions.
+- `Main` is the startup project and owns the window, toolbar, settings panel, status bar, dialogs, and all UI interactions.
 - `WaferMap` is the reusable map library. Its only UI element is `WaferMapControl`; map state and operations are exposed through `IWaferMapSession` and the public parsing, rendering, rule, search, import, export, and save services.
 
 ## Requirements
@@ -45,4 +45,3 @@ dotnet run --project .\src\Main\Main.csproj -c Release -- "H:\maps\KQ06005_04.tx
 - Pan, zoom, fit, rotate, hover, box select, search, and filter.
 - Edit Bin category, display name, color, visibility, and statistics inclusion.
 - Export PNG and CSV.
-- Print preview and printing.

@@ -40,9 +40,7 @@ The application uses a dense industrial-control aesthetic: neutral charcoal surf
 
 ## Application Scope
 
-The shared theme applies to the main workspace, toolbar, status bar, tabs, data grids, side panel, dialogs, print preview chrome, inputs, buttons, toggle buttons, checkboxes, radio buttons, combo boxes, list boxes, and scrollbars.
-
-Print-paper content remains light because it represents physical output.
+The shared theme applies to the main workspace, toolbar, status bar, tabs, data grids, side panel, dialogs, inputs, buttons, toggle buttons, checkboxes, radio buttons, combo boxes, list boxes, and scrollbars.
 
 ## UI Ownership
 

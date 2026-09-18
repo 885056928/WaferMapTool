@@ -578,7 +578,6 @@ public partial class MainWindow : Window
         SearchButton.IsEnabled = hasDocument;
         ExportPngButton.IsEnabled = hasDocument;
         ExportCsvButton.IsEnabled = hasDocument;
-        PrintButton.IsEnabled = hasDocument;
 
         var canNavigate = _searchMatches.Count > 0;
         PreviousMatchButton.IsEnabled = canNavigate;
@@ -1053,20 +1052,6 @@ public partial class MainWindow : Window
         {
             ShowExportError(exception.Message);
         }
-    }
-
-    private void OnPrintClick(object sender, RoutedEventArgs e)
-    {
-        if (_session.CurrentDocument is not { } document)
-        {
-            return;
-        }
-
-        PrintPreviewWindow.ShowFor(
-            document,
-            _session.CurrentRules,
-            MapControl.Viewport.Rotation,
-            Window.GetWindow(this));
     }
 
     private void OnExportPngClick(object sender, RoutedEventArgs e)
