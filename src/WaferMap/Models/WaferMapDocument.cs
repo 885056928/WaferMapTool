@@ -37,4 +37,33 @@ public sealed class WaferMapDocument
     public ushort GetSymbolId(int x, int y) => _cellSymbolIds[GetCellIndex(x, y)];
 
     public string GetSymbol(int x, int y) => Symbols[GetSymbolId(x, y)];
+
+    public WaferMapDocument WithCellSymbol(
+        IReadOnlyCollection<int> cellIndices,
+        string symbol)
+    {
+        ArgumentNullException.ThrowIfNull(cellIndices);
+        ArgumentException.ThrowIfNullOrWhiteSpace(symbol);
+
+        var symbols = Symbols.ToList();
+        var symbolId = symbols.IndexOf(symbol);
+        if (symbolId < 0)
+        {
+            symbolId = symbols.Count;
+            symbols.Add(symbol);
+        }
+
+        var cellIds = (ushort[])_cellSymbolIds.Clone();
+        foreach (var index in cellIndices)
+        {
+            if ((uint)index >= (uint)cellIds.Length)
+            {
+                throw new ArgumentOutOfRangeException(nameof(cellIndices), index, "Cell index is outside the map.");
+            }
+
+            cellIds[index] = checked((ushort)symbolId);
+        }
+
+        return new WaferMapDocument(Metadata, symbols, cellIds, Format);
+    }
 }
