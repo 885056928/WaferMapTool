@@ -22,7 +22,6 @@ public sealed class WaferMapControl : SKElement
     private WaferMapDocument? _document;
     private BinRuleSet _rules = BinRuleSet.CreateDefault();
     private BinCategoryVisibility _categoryVisibility = new();
-    private InteractionMode _interactionMode;
     private IReadOnlySet<int> _selectedIndices = new HashSet<int>();
     private IReadOnlySet<int> _searchMatches = new HashSet<int>();
     private string? _highlightedSymbol;
@@ -33,6 +32,8 @@ public sealed class WaferMapControl : SKElement
     private bool _isPanning;
     private MouseButton _panButton;
     private Point _lastPanPoint;
+    private Point _panStartPoint;
+    private bool _panMoved;
     private bool _isSelecting;
     private Point _selectionStart;
     private Point _selectionEnd;
@@ -131,23 +132,6 @@ public sealed class WaferMapControl : SKElement
     {
         get => _activeProfileName;
         set => _activeProfileName = value ?? string.Empty;
-    }
-
-    public InteractionMode InteractionMode
-    {
-        get => _interactionMode;
-        set
-        {
-            if (_interactionMode == value)
-            {
-                return;
-            }
-
-            _interactionMode = value;
-            CancelInteraction();
-            Cursor = value == InteractionMode.Pan ? Cursors.SizeAll : Cursors.Cross;
-            RequestRender();
-        }
     }
 
     public IReadOnlySet<int> SelectedIndices
@@ -424,30 +408,35 @@ public sealed class WaferMapControl : SKElement
             return;
         }
 
-        if (e.ChangedButton == MouseButton.Left && InteractionMode == InteractionMode.Select)
-        {
-            _isSelecting = true;
-            _selectionStart = e.GetPosition(this);
-            _selectionEnd = _selectionStart;
-            CaptureMouse();
-            RequestRender();
-            e.Handled = true;
-            return;
-        }
+        var controlPressed = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+        var action = WaferMapPointerGesture.GetStartAction(e.ChangedButton, e.ClickCount, controlPressed);
 
-        var canPan = e.ChangedButton == MouseButton.Middle ||
-            (e.ChangedButton == MouseButton.Left && InteractionMode == InteractionMode.Pan);
-        if (!canPan)
+        switch (action)
         {
-            return;
+            case WaferMapPointerAction.FitToView:
+                FitToView();
+                e.Handled = true;
+                return;
+            case WaferMapPointerAction.BoxSelect:
+                _isSelecting = true;
+                _selectionStart = e.GetPosition(this);
+                _selectionEnd = _selectionStart;
+                CaptureMouse();
+                Cursor = Cursors.Cross;
+                RequestRender();
+                e.Handled = true;
+                return;
+            case WaferMapPointerAction.Pan:
+                _isPanning = true;
+                _panButton = e.ChangedButton;
+                _panStartPoint = e.GetPosition(this);
+                _lastPanPoint = _panStartPoint;
+                _panMoved = false;
+                CaptureMouse();
+                Cursor = Cursors.SizeAll;
+                e.Handled = true;
+                return;
         }
-
-        _isPanning = true;
-        _panButton = e.ChangedButton;
-        _lastPanPoint = e.GetPosition(this);
-        CaptureMouse();
-        Cursor = Cursors.SizeAll;
-        e.Handled = true;
     }
 
     private void OnMouseUp(object sender, MouseButtonEventArgs e)
@@ -457,10 +446,16 @@ public sealed class WaferMapControl : SKElement
 
     private void OnMouseMove(object sender, MouseEventArgs e)
     {
+        var position = e.GetPosition(this);
         if (_isPanning)
         {
             HideCellToolTip();
-            var position = e.GetPosition(this);
+            if (!_panMoved && WaferMapPointerGesture.IsClick(_panStartPoint.X, _panStartPoint.Y, position.X, position.Y, 4))
+            {
+                return;
+            }
+
+            _panMoved = true;
             Viewport.PanBy(position.X - _lastPanPoint.X, position.Y - _lastPanPoint.Y);
             _lastPanPoint = position;
             RaiseViewportChanged();
@@ -472,14 +467,14 @@ public sealed class WaferMapControl : SKElement
         if (_isSelecting)
         {
             HideCellToolTip();
-            _selectionEnd = e.GetPosition(this);
+            _selectionEnd = position;
             RequestRender();
             e.Handled = true;
             return;
         }
 
-        var mousePosition = e.GetPosition(this);
-        RaiseCellHovered(HitTestIndex(mousePosition), mousePosition);
+        Cursor = (Keyboard.Modifiers & ModifierKeys.Control) != 0 ? Cursors.Cross : Cursors.SizeAll;
+        RaiseCellHovered(HitTestIndex(position), position);
     }
 
     private void OnMouseLeave(object sender, MouseEventArgs e)
@@ -500,30 +495,58 @@ public sealed class WaferMapControl : SKElement
         HideCellToolTip();
         if (_isPanning && _panButton == button)
         {
+            var clickedWithoutMoving = button == MouseButton.Left &&
+                !_panMoved &&
+                WaferMapPointerGesture.IsClick(_panStartPoint.X, _panStartPoint.Y, _lastPanPoint.X, _lastPanPoint.Y, 4);
+            var clickPoint = _panStartPoint;
             _isPanning = false;
             ReleaseMouseCapture();
-            Cursor = InteractionMode == InteractionMode.Pan ? Cursors.SizeAll : Cursors.Cross;
+            Cursor = (Keyboard.Modifiers & ModifierKeys.Control) != 0 ? Cursors.Cross : Cursors.SizeAll;
             RequestRender();
+
+            if (clickedWithoutMoving)
+            {
+                ApplySelection(GetSingleSelection(clickPoint));
+            }
+
             return;
         }
 
         if (_isSelecting && button == MouseButton.Left && Document is not null)
         {
-            var indices = SelectionService.GetIndices(
-                Document,
-                Viewport,
+            var clickedWithoutMoving = WaferMapPointerGesture.IsClick(
                 _selectionStart.X,
                 _selectionStart.Y,
                 _selectionEnd.X,
                 _selectionEnd.Y,
-                _logicalViewportWidth,
-                _logicalViewportHeight);
+                4);
             _isSelecting = false;
             ReleaseMouseCapture();
-            SelectedIndices = new HashSet<int>(indices);
-            SelectionChanged?.Invoke(this, new SelectionChangedEventArgs(indices));
-            RequestRender();
+            Cursor = (Keyboard.Modifiers & ModifierKeys.Control) != 0 ? Cursors.Cross : Cursors.SizeAll;
+
+            IReadOnlyList<int> indices = clickedWithoutMoving
+                ? GetSingleSelection(_selectionStart)
+                : SelectionService.GetIndices(
+                    Document,
+                    Viewport,
+                    _selectionStart.X,
+                    _selectionStart.Y,
+                    _selectionEnd.X,
+                    _selectionEnd.Y,
+                    _logicalViewportWidth,
+                    _logicalViewportHeight);
+            ApplySelection(indices);
         }
+    }
+
+    private IReadOnlyList<int> GetSingleSelection(Point position)
+        => HitTestIndex(position) is { } index ? new[] { index } : Array.Empty<int>();
+
+    private void ApplySelection(IReadOnlyList<int> indices)
+    {
+        SelectedIndices = new HashSet<int>(indices);
+        SelectionChanged?.Invoke(this, new SelectionChangedEventArgs(indices));
+        RequestRender();
     }
 
     private int? HitTestIndex(Point point)

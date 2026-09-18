@@ -21,8 +21,6 @@ public partial class WaferMapView : UserControl
     private IReadOnlyList<BinRuleViewModel> _subscribedRuleRows = Array.Empty<BinRuleViewModel>();
     private IReadOnlyList<int> _searchMatches = Array.Empty<int>();
     private int _currentSearchMatchIndex = -1;
-    private InteractionMode _interactionModeBeforeTemporaryPan;
-    private bool _isTemporaryPan;
     private bool _isRebindingRules;
     private bool _isApplyingDisplayOptions = true;
     private bool _isSwitchingProfile;
@@ -248,18 +246,20 @@ public partial class WaferMapView : UserControl
         UpdateViewportStatus();
     }
 
-    private void OnPanClick(object sender, RoutedEventArgs e)
-        => MapControl.InteractionMode = InteractionMode.Pan;
-
-    private void OnSelectClick(object sender, RoutedEventArgs e)
-        => MapControl.InteractionMode = InteractionMode.Select;
-
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.O && (Keyboard.Modifiers & ModifierKeys.Control) != 0)
         {
             e.Handled = true;
             _ = ShowOpenFileDialogAsync();
+            return;
+        }
+
+        if (e.Key == Key.R && (Keyboard.Modifiers & ModifierKeys.Control) != 0)
+        {
+            MapControl.FitToView();
+            UpdateViewportStatus();
+            e.Handled = true;
             return;
         }
 
@@ -277,12 +277,6 @@ public partial class WaferMapView : UserControl
 
         switch (e.Key)
         {
-            case Key.Space when !e.IsRepeat && !_isTemporaryPan && MapControl.Document is not null:
-                _interactionModeBeforeTemporaryPan = MapControl.InteractionMode;
-                _isTemporaryPan = true;
-                MapControl.InteractionMode = InteractionMode.Pan;
-                e.Handled = true;
-                break;
             case Key.F when MapControl.Document is not null:
                 MapControl.FitToView();
                 UpdateViewportStatus();
@@ -294,29 +288,6 @@ public partial class WaferMapView : UserControl
                 e.Handled = true;
                 break;
         }
-    }
-
-    private void OnPreviewKeyUp(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Space && _isTemporaryPan)
-        {
-            RestoreTemporaryPan();
-            e.Handled = true;
-        }
-    }
-
-    private void OnLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
-        => RestoreTemporaryPan();
-
-    private void RestoreTemporaryPan()
-    {
-        if (!_isTemporaryPan)
-        {
-            return;
-        }
-
-        _isTemporaryPan = false;
-        MapControl.InteractionMode = _interactionModeBeforeTemporaryPan;
     }
 
     private void OnSearchClick(object sender, RoutedEventArgs e)

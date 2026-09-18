@@ -5,9 +5,7 @@
              AllowDrop="True"
              DragOver="OnDragOver"
              Drop="OnDrop"
-             LostKeyboardFocus="OnLostKeyboardFocus"
              PreviewKeyDown="OnPreviewKeyDown"
-             PreviewKeyUp="OnPreviewKeyUp"
              SnapsToDevicePixels="True">
     <UserControl.Resources>
         <SolidColorBrush x:Key="PanelBrush" Color="#18212B" />
@@ -157,8 +155,6 @@
                 <Button Click="OnFitClick" Content="适应窗口" />
                 <Button Click="OnActualSizeClick" Content="100%" />
                 <Button Click="OnRotateClick" Content="旋转 90°" />
-                <Button Click="OnPanClick" Content="平移" />
-                <Button Click="OnSelectClick" Content="框选" />
                 <Separator />
                 <TextBox x:Name="SearchBox"
                          Width="150"
