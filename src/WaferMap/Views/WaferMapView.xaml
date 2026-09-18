@@ -6,6 +6,7 @@
              DragOver="OnDragOver"
              Drop="OnDrop"
              PreviewKeyDown="OnPreviewKeyDown"
+             Loaded="OnLoaded"
              SnapsToDevicePixels="True">
     <UserControl.Resources>
         <ResourceDictionary>
@@ -28,6 +29,10 @@
                 <Separator />
                 <Button Click="OnFitClick" Content="适应窗口" />
                 <Button Click="OnRotateClick" Content="旋转 90°" />
+                <Button x:Name="SaveMapButton"
+                        Click="OnSaveMapClick"
+                        Content="保存地图"
+                        IsEnabled="False" />
                 <Separator />
                 <TextBox x:Name="SearchBox"
                          Width="150"
@@ -370,6 +375,10 @@
             <Separator />
             <StatusBarItem>
                 <TextBlock x:Name="SelectionStatusText" Text="Selection: 0" />
+            </StatusBarItem>
+            <Separator />
+            <StatusBarItem>
+                <TextBlock x:Name="DirtyStateText" Text="已保存" />
             </StatusBarItem>
             <Separator />
             <StatusBarItem>

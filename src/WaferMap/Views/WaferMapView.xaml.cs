@@ -27,6 +27,8 @@ public partial class WaferMapView : UserControl
     private bool _isApplyingDisplayOptions = true;
     private bool _isSwitchingProfile;
     private readonly DispatcherTimer _sidePanelHideTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private Window? _hostWindow;
+    private bool _allowClose;
 
     public WaferMapView()
     {
@@ -60,7 +62,31 @@ public partial class WaferMapView : UserControl
         UpdateSearchNavigationState();
     }
 
-    public Task LoadFileAsync(string path) => LoadFileCoreAsync(path);
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (_hostWindow is not null)
+        {
+            return;
+        }
+
+        _hostWindow = Window.GetWindow(this);
+        if (_hostWindow is not null)
+        {
+            _hostWindow.Closing += OnHostWindowClosing;
+        }
+    }
+
+    public Task LoadFileAsync(string path) => LoadFileWithPromptAsync(path);
+
+    private async Task LoadFileWithPromptAsync(string path)
+    {
+        if (!await ConfirmContinueWithUnsavedChangesAsync())
+        {
+            return;
+        }
+
+        await LoadFileCoreAsync(path);
+    }
 
     private void OnSidePanelToggleClick(object sender, RoutedEventArgs e)
     {
@@ -122,6 +148,11 @@ public partial class WaferMapView : UserControl
 
     private async Task ShowOpenFileDialogAsync()
     {
+        if (!await ConfirmContinueWithUnsavedChangesAsync())
+        {
+            return;
+        }
+
         var dialog = new OpenFileDialog
         {
             Filter = "WaferMap text (*.txt)|*.txt|All files (*.*)|*.*",
@@ -181,9 +212,10 @@ public partial class WaferMapView : UserControl
         UpdateViewportStatus();
         UpdateSearchNavigationState();
         MapControl.RequestRender();
+        UpdateSaveState();
     }
 
-    private void OnDrop(object sender, DragEventArgs e)
+    private async void OnDrop(object sender, DragEventArgs e)
     {
         if (!TryGetFirstTextFile(e.Data, out var path))
         {
@@ -191,7 +223,7 @@ public partial class WaferMapView : UserControl
         }
 
         e.Handled = true;
-        _ = LoadFileCoreAsync(path);
+        await LoadFileWithPromptAsync(path);
     }
 
     private void OnDragOver(object sender, DragEventArgs e)
@@ -219,6 +251,102 @@ public partial class WaferMapView : UserControl
             Window.GetWindow(this),
             message,
             "打开文件失败",
+            MessageBoxButton.OK,
+            MessageBoxImage.Error);
+
+    private void UpdateSaveState()
+    {
+        SaveMapButton.IsEnabled = _session.CanSave;
+        DirtyStateText.Text = _session.IsDirty ? "已修改，未保存" : "已保存";
+    }
+
+    private async Task<bool> TrySaveMapAsync()
+    {
+        if (!_session.CanSave)
+        {
+            return false;
+        }
+
+        var originalName = _session.CurrentFilePath is null
+            ? "wafermap_modified.txt"
+            : Path.GetFileNameWithoutExtension(_session.CurrentFilePath) + "_modified.txt";
+        var dialog = new SaveFileDialog
+        {
+            Filter = "WaferMap text (*.txt)|*.txt|All files (*.*)|*.*",
+            FileName = originalName,
+            AddExtension = true,
+            DefaultExt = ".txt"
+        };
+
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true)
+        {
+            return false;
+        }
+
+        try
+        {
+            await _session.SaveModifiedAsync(dialog.FileName);
+        }
+        catch (Exception exception) when (IsExportException(exception))
+        {
+            ShowSaveError(exception.Message);
+            return false;
+        }
+
+        UpdateSaveState();
+        UpdateSummary();
+        return true;
+    }
+
+    private async void OnSaveMapClick(object sender, RoutedEventArgs e)
+        => await TrySaveMapAsync();
+
+    private async Task<bool> ConfirmContinueWithUnsavedChangesAsync()
+    {
+        if (!_session.IsDirty)
+        {
+            return true;
+        }
+
+        var result = MessageBox.Show(
+            Window.GetWindow(this),
+            "当前 WaferMap 已修改但尚未保存。是否先保存？",
+            "未保存的修改",
+            MessageBoxButton.YesNoCancel,
+            MessageBoxImage.Warning);
+
+        return result switch
+        {
+            MessageBoxResult.Yes => await TrySaveMapAsync(),
+            MessageBoxResult.No => true,
+            _ => false
+        };
+    }
+
+    private async void OnHostWindowClosing(
+        object? sender,
+        System.ComponentModel.CancelEventArgs e)
+    {
+        if (_allowClose || !_session.IsDirty)
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        if (!await ConfirmContinueWithUnsavedChangesAsync())
+        {
+            return;
+        }
+
+        _allowClose = true;
+        _hostWindow?.Close();
+    }
+
+    private void ShowSaveError(string message)
+        => MessageBox.Show(
+            Window.GetWindow(this),
+            message,
+            "保存失败",
             MessageBoxButton.OK,
             MessageBoxImage.Error);
 
@@ -1037,6 +1165,7 @@ public partial class WaferMapView : UserControl
         UpdateSummary();
         UpdateSelectionStatisticsText();
         MapControl.RequestRender();
+        UpdateSaveState();
     }
 
     private void RefreshAfterRuleSetChange()
