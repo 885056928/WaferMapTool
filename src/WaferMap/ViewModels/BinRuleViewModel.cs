@@ -9,6 +9,7 @@ public sealed class BinRuleViewModel : ObservableObject
     private string _colorHex;
     private bool _isVisible;
     private bool _includeInStatistics;
+    private bool _excludeFromYield;
     private bool _isConfirmed;
 
     public BinRuleViewModel(BinRule rule)
@@ -21,6 +22,7 @@ public sealed class BinRuleViewModel : ObservableObject
         _colorHex = rule.ColorHex;
         _isVisible = rule.IsVisible;
         _includeInStatistics = rule.IncludeInStatistics;
+        _excludeFromYield = rule.ExcludeFromYield;
         _isConfirmed = rule.IsConfirmed;
     }
 
@@ -56,6 +58,12 @@ public sealed class BinRuleViewModel : ObservableObject
         set { if (SetProperty(ref _includeInStatistics, value)) Changed?.Invoke(this, EventArgs.Empty); }
     }
 
+    public bool ExcludeFromYield
+    {
+        get => _excludeFromYield;
+        set { if (SetProperty(ref _excludeFromYield, value)) Changed?.Invoke(this, EventArgs.Empty); }
+    }
+
     public bool IsConfirmed
     {
         get => _isConfirmed;
@@ -81,6 +89,7 @@ public sealed class BinRuleViewModel : ObservableObject
         ColorHex = ColorHex,
         IsVisible = IsVisible,
         IncludeInStatistics = IncludeInStatistics,
+        ExcludeFromYield = ExcludeFromYield,
         IsConfirmed = IsConfirmed
     };
 }

@@ -135,14 +135,24 @@ public sealed class WaferMapSession : ObservableObject
             return false;
         }
 
-        var normalized = symbol.Trim();
         var document = CurrentDocument;
+        foreach (var index in _selectedIndices)
+        {
+            if ((uint)index >= (uint)document.CellCount)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(_selectedIndices),
+                    index,
+                    "Selected cell index is outside the map.");
+            }
+        }
+
         var changesDocument = false;
         foreach (var index in _selectedIndices)
         {
             if (!string.Equals(
                     document.Symbols[document.CellSymbolIds.Span[index]],
-                    normalized,
+                    symbol,
                     StringComparison.Ordinal))
             {
                 changesDocument = true;
@@ -155,7 +165,7 @@ public sealed class WaferMapSession : ObservableObject
             return false;
         }
 
-        CurrentDocument = document.WithCellSymbol(_selectedIndices, normalized);
+        CurrentDocument = document.WithCellSymbol(_selectedIndices, symbol);
         CurrentRules.MergeDiscoveredSymbols(CurrentDocument.Symbols, CurrentDocument.Format);
         SetCurrentRules(CurrentRules);
         IsDirty = true;
@@ -183,12 +193,19 @@ public sealed class WaferMapSession : ObservableObject
         RaiseAllProperties();
     }
 
-    public void ApplyRuleChanges()
+    public bool ApplyRuleChanges()
     {
         var rules = BinRuleSet.CreateDefault().ReplaceRules(RuleRows.Select(row => row.ToRule()));
+        var serializationRulesChanged = HasSerializationRuleChanges(rules);
         UpdateActiveProfileRules(rules);
         SetCurrentRules(rules);
+        if (serializationRulesChanged)
+        {
+            IsDirty = true;
+        }
+
         RaiseAllProperties();
+        return serializationRulesChanged;
     }
 
     public void SetSelection(IReadOnlyList<int> indices)
@@ -224,7 +241,7 @@ public sealed class WaferMapSession : ObservableObject
         RaisePropertyChanged(nameof(ActiveDisplayOptions));
     }
 
-    public void CreateProfile(string name)
+    public bool CreateProfile(string name)
     {
         var normalizedName = NormalizeProfileName(name);
         if (FindProfile(normalizedName) is not null)
@@ -235,8 +252,9 @@ public sealed class WaferMapSession : ObservableObject
         _settings.Profiles.Add(new WaferMapProfile { Name = normalizedName });
         _settings.ActiveProfileName = normalizedName;
         _settingsStore.Save(_settings);
-        RefreshFromActiveProfile();
+        var serializationRulesChanged = RefreshFromActiveProfile();
         RaiseProfileProperties();
+        return serializationRulesChanged;
     }
 
     public void RenameActiveProfile(string name)
@@ -255,7 +273,7 @@ public sealed class WaferMapSession : ObservableObject
         RaiseProfileProperties();
     }
 
-    public void DeleteActiveProfile()
+    public bool DeleteActiveProfile()
     {
         if (_settings.Profiles.Count <= 1)
         {
@@ -267,11 +285,12 @@ public sealed class WaferMapSession : ObservableObject
         _settings.Profiles.RemoveAt(index);
         _settings.ActiveProfileName = _settings.Profiles[Math.Clamp(index, 0, _settings.Profiles.Count - 1)].Name;
         _settingsStore.Save(_settings);
-        RefreshFromActiveProfile();
+        var serializationRulesChanged = RefreshFromActiveProfile();
         RaiseProfileProperties();
+        return serializationRulesChanged;
     }
 
-    public void SwitchProfile(string name)
+    public bool SwitchProfile(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
@@ -279,8 +298,9 @@ public sealed class WaferMapSession : ObservableObject
             ?? throw new InvalidOperationException($"未找到配置方案“{name}”。");
         _settings.ActiveProfileName = profile.Name;
         _settingsStore.Save(_settings);
-        RefreshFromActiveProfile();
+        var serializationRulesChanged = RefreshFromActiveProfile();
         RaiseProfileProperties();
+        return serializationRulesChanged;
     }
 
     public void SaveProfile()
@@ -291,7 +311,7 @@ public sealed class WaferMapSession : ObservableObject
         RaiseProfileProperties();
     }
 
-    public void ImportProfile(string path)
+    public bool ImportProfile(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
@@ -304,8 +324,9 @@ public sealed class WaferMapSession : ObservableObject
         _settings.Profiles.Add(profile);
         _settings.ActiveProfileName = profile.Name;
         _settingsStore.Save(_settings);
-        RefreshFromActiveProfile();
+        var serializationRulesChanged = RefreshFromActiveProfile();
         RaiseProfileProperties();
+        return serializationRulesChanged;
     }
 
     public void ExportProfile(string path)
@@ -314,7 +335,7 @@ public sealed class WaferMapSession : ObservableObject
         _settingsStore.ExportProfile(CreateCurrentProfile(), path);
     }
 
-    public void ResetRules()
+    public bool ResetRules()
     {
         var rules = BinRuleSet.CreateDefault();
         if (CurrentDocument is not null)
@@ -322,16 +343,31 @@ public sealed class WaferMapSession : ObservableObject
             rules.MergeDiscoveredSymbols(CurrentDocument.Symbols, CurrentDocument.Format);
         }
 
+        var serializationRulesChanged = HasSerializationRuleChanges(rules);
         UpdateActiveProfileRules(rules);
         _settingsStore.Save(_settings);
         SetCurrentRules(rules);
+        if (serializationRulesChanged)
+        {
+            IsDirty = true;
+        }
+
         RaiseAllProperties();
+        return serializationRulesChanged;
     }
 
-    private void RefreshFromActiveProfile()
+    private bool RefreshFromActiveProfile()
     {
-        SetCurrentRules(ActiveProfileRules());
+        var rules = ActiveProfileRules();
+        var serializationRulesChanged = HasSerializationRuleChanges(rules);
+        SetCurrentRules(rules);
+        if (serializationRulesChanged)
+        {
+            IsDirty = true;
+        }
+
         RaiseAllProperties();
+        return serializationRulesChanged;
     }
 
     private BinRuleSet ActiveProfileRules()
@@ -339,6 +375,10 @@ public sealed class WaferMapSession : ObservableObject
         var rules = CreateRules(CurrentDocument?.Symbols, CurrentDocument?.Format ?? WaferMapFormat.Classic);
         return rules;
     }
+
+    private bool HasSerializationRuleChanges(BinRuleSet candidate)
+        => CurrentDocument?.Format == WaferMapFormat.Classic &&
+           !BinRuleSet.HasSameSerializationSemantics(CurrentRules, candidate);
 
     private void SetCurrentRules(BinRuleSet rules)
     {

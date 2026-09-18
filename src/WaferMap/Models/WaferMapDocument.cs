@@ -43,6 +43,11 @@ public sealed class WaferMapDocument
         string symbol)
     {
         ArgumentNullException.ThrowIfNull(cellIndices);
+        if (cellIndices.Count == 0)
+        {
+            return this;
+        }
+
         ArgumentException.ThrowIfNullOrWhiteSpace(symbol);
         if (symbol.Any(char.IsWhiteSpace))
         {

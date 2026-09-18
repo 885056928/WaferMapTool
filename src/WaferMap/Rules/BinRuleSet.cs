@@ -71,6 +71,30 @@ public sealed class BinRuleSet
 
     public BinRuleSet Clone() => new BinRuleSet().ReplaceRules(_rules.Values);
 
+    public static bool HasSameSerializationSemantics(BinRuleSet left, BinRuleSet right)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        ArgumentNullException.ThrowIfNull(right);
+
+        if (left._rules.Count != right._rules.Count)
+        {
+            return false;
+        }
+
+        foreach (var pair in left._rules)
+        {
+            if (!right._rules.TryGetValue(pair.Key, out var other) ||
+                pair.Value.Category != other.Category ||
+                pair.Value.IncludeInStatistics != other.IncludeInStatistics ||
+                pair.Value.ExcludeFromYield != other.ExcludeFromYield)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static BinRule CreateDefaultRule(
         string symbol,
         WaferMapFormat format = WaferMapFormat.Classic,

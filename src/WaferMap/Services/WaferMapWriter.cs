@@ -17,9 +17,11 @@ public static class WaferMapWriter
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(rules);
 
-        var text = document.Format == WaferMapFormat.RowData
-            ? SerializeRowData(document)
-            : SerializeClassic(document, rules);
+        var text = await Task.Run(
+            () => document.Format == WaferMapFormat.RowData
+                ? SerializeRowData(document)
+                : SerializeClassic(document, rules),
+            cancellationToken);
 
         var fullPath = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(fullPath)
@@ -41,9 +43,17 @@ public static class WaferMapWriter
         }
         finally
         {
-            if (File.Exists(temporaryPath))
+            try
             {
-                File.Delete(temporaryPath);
+                if (File.Exists(temporaryPath))
+                {
+                    File.Delete(temporaryPath);
+                }
+            }
+            catch (Exception exception) when (
+                exception is IOException or UnauthorizedAccessException)
+            {
+                // Best-effort cleanup: never mask the original write/move failure.
             }
         }
     }

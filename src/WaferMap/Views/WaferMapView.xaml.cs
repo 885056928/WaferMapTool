@@ -30,6 +30,11 @@ public partial class WaferMapView : UserControl
     private Window? _hostWindow;
     private bool _allowClose;
     private bool _isSaving;
+    private bool _isLoading;
+    private bool _isPromptingLoad;
+    private bool _useRecalculatedHeaderStatistics;
+
+    private bool IsBusy => _isSaving || _isLoading;
 
     public WaferMapView()
     {
@@ -61,6 +66,7 @@ public partial class WaferMapView : UserControl
         UpdateViewportStatus();
         UpdateSelectionStatisticsText();
         UpdateSearchNavigationState();
+        UpdateSaveState();
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -81,12 +87,25 @@ public partial class WaferMapView : UserControl
 
     private async Task LoadFileWithPromptAsync(string path)
     {
-        if (!await ConfirmContinueWithUnsavedChangesAsync())
+        if (IsBusy || _isPromptingLoad)
         {
             return;
         }
 
-        await LoadFileCoreAsync(path);
+        _isPromptingLoad = true;
+        try
+        {
+            if (!await ConfirmContinueWithUnsavedChangesAsync())
+            {
+                return;
+            }
+
+            await LoadFileCoreAsync(path);
+        }
+        finally
+        {
+            _isPromptingLoad = false;
+        }
     }
 
     private void OnSidePanelToggleClick(object sender, RoutedEventArgs e)
@@ -149,71 +168,101 @@ public partial class WaferMapView : UserControl
 
     private async Task ShowOpenFileDialogAsync()
     {
-        if (!await ConfirmContinueWithUnsavedChangesAsync())
+        if (IsBusy || _isPromptingLoad)
         {
             return;
         }
 
-        var dialog = new OpenFileDialog
+        _isPromptingLoad = true;
+        try
         {
-            Filter = "WaferMap text (*.txt)|*.txt|All files (*.*)|*.*",
-            CheckFileExists = true,
-            Multiselect = false
-        };
+            if (!await ConfirmContinueWithUnsavedChangesAsync())
+            {
+                return;
+            }
 
-        if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+            var dialog = new OpenFileDialog
+            {
+                Filter = "WaferMap text (*.txt)|*.txt|All files (*.*)|*.*",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+
+            if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+            {
+                await LoadFileCoreAsync(dialog.FileName);
+            }
+        }
+        finally
         {
-            await LoadFileCoreAsync(dialog.FileName);
+            _isPromptingLoad = false;
         }
     }
 
     private async Task LoadFileCoreAsync(string path)
     {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        _isLoading = true;
+        IsEnabled = false;
+        UpdateSaveState();
         try
         {
-            await _session.LoadFileAsync(path);
-        }
-        catch (WaferMapParseException exception)
-        {
-            ShowFileError(exception.Message);
-            return;
-        }
-        catch (IOException exception)
-        {
-            ShowFileError(exception.Message);
-            return;
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            ShowFileError(exception.Message);
-            return;
-        }
+            try
+            {
+                await _session.LoadFileAsync(path);
+            }
+            catch (WaferMapParseException exception)
+            {
+                ShowFileError(exception.Message);
+                return;
+            }
+            catch (IOException exception)
+            {
+                ShowFileError(exception.Message);
+                return;
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                ShowFileError(exception.Message);
+                return;
+            }
 
-        MapControl.Document = _session.CurrentDocument;
-        MapControl.Rules = _session.CurrentRules;
-        MapControl.CategoryVisibility = _session.CategoryVisibility;
-        MapControl.ActiveProfileName = _session.ActiveProfileName;
-        MapControl.SelectedIndices = new HashSet<int>();
-        MapControl.SearchMatches = new HashSet<int>();
-        MapControl.HighlightedSymbol = null;
-        _searchMatches = Array.Empty<int>();
-        _currentSearchMatchIndex = -1;
-        SearchBox.Clear();
-        _session.SetSelection(Array.Empty<int>());
-        UpdateBinEditState();
-        SelectionStatusText.Text = "Selection: 0";
+            _useRecalculatedHeaderStatistics = false;
+            MapControl.Document = _session.CurrentDocument;
+            MapControl.Rules = _session.CurrentRules;
+            MapControl.CategoryVisibility = _session.CategoryVisibility;
+            MapControl.ActiveProfileName = _session.ActiveProfileName;
+            MapControl.SelectedIndices = new HashSet<int>();
+            MapControl.SearchMatches = new HashSet<int>();
+            MapControl.HighlightedSymbol = null;
+            _searchMatches = Array.Empty<int>();
+            _currentSearchMatchIndex = -1;
+            SearchBox.Clear();
+            _session.SetSelection(Array.Empty<int>());
+            UpdateBinEditState();
+            SelectionStatusText.Text = "Selection: 0";
 
-        BindSessionCollections();
-        RefreshBinEditChoices();
-        BindProfileControls();
-        ApplyActiveDisplayOptions();
-        EmptyStateText.Visibility = Visibility.Collapsed;
-        UpdateSummary();
-        UpdateSelectionStatisticsText();
-        UpdateViewportStatus();
-        UpdateSearchNavigationState();
-        MapControl.RequestRender();
-        UpdateSaveState();
+            BindSessionCollections();
+            RefreshBinEditChoices();
+            BindProfileControls();
+            ApplyActiveDisplayOptions();
+            EmptyStateText.Visibility = Visibility.Collapsed;
+            UpdateSummary();
+            UpdateSelectionStatisticsText();
+            UpdateViewportStatus();
+            UpdateSearchNavigationState();
+            MapControl.RequestRender();
+        }
+        finally
+        {
+            IsEnabled = true;
+            _isLoading = false;
+            UpdateSaveState();
+        }
     }
 
     private async void OnDrop(object sender, DragEventArgs e)
@@ -257,13 +306,15 @@ public partial class WaferMapView : UserControl
 
     private void UpdateSaveState()
     {
-        SaveMapButton.IsEnabled = !_isSaving && _session.CanSave;
-        DirtyStateText.Text = _session.IsDirty ? "已修改，未保存" : "已保存";
+        SaveMapButton.IsEnabled = !IsBusy && _session.CanSave;
+        DirtyStateText.Text = _session.CurrentDocument is null
+            ? "未打开文件"
+            : _session.IsDirty ? "已修改，未保存" : "已保存";
     }
 
     private async Task<bool> TrySaveMapAsync()
     {
-        if (_isSaving || !_session.CanSave)
+        if (IsBusy || !_session.CanSave)
         {
             return false;
         }
@@ -291,6 +342,10 @@ public partial class WaferMapView : UserControl
         try
         {
             await _session.SaveModifiedAsync(dialog.FileName);
+            if (_session.CurrentDocument?.Format == WaferMapFormat.Classic)
+            {
+                _useRecalculatedHeaderStatistics = true;
+            }
         }
         catch (Exception exception) when (IsExportException(exception))
         {
@@ -313,7 +368,7 @@ public partial class WaferMapView : UserControl
 
     private async Task<bool> ConfirmContinueWithUnsavedChangesAsync()
     {
-        if (_isSaving)
+        if (IsBusy)
         {
             return false;
         }
@@ -342,7 +397,18 @@ public partial class WaferMapView : UserControl
         object? sender,
         System.ComponentModel.CancelEventArgs e)
     {
-        if (_allowClose || !_session.IsDirty)
+        if (_allowClose)
+        {
+            return;
+        }
+
+        if (IsBusy)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        if (!_session.IsDirty)
         {
             return;
         }
@@ -581,7 +647,10 @@ public partial class WaferMapView : UserControl
     {
         try
         {
-            _session.CreateProfile(ProfileNameBox.Text);
+            if (_session.CreateProfile(ProfileNameBox.Text))
+            {
+                _useRecalculatedHeaderStatistics = false;
+            }
             RefreshAfterProfileChange();
         }
         catch (Exception exception) when (IsConfigurationException(exception))
@@ -620,7 +689,10 @@ public partial class WaferMapView : UserControl
 
         try
         {
-            _session.DeleteActiveProfile();
+            if (_session.DeleteActiveProfile())
+            {
+                _useRecalculatedHeaderStatistics = false;
+            }
             RefreshAfterProfileChange();
         }
         catch (Exception exception) when (IsConfigurationException(exception))
@@ -634,7 +706,10 @@ public partial class WaferMapView : UserControl
     {
         try
         {
-            _session.SwitchProfile(profileName);
+            if (_session.SwitchProfile(profileName))
+            {
+                _useRecalculatedHeaderStatistics = false;
+            }
             RefreshAfterProfileChange();
         }
         catch (Exception exception) when (IsConfigurationException(exception))
@@ -661,6 +736,7 @@ public partial class WaferMapView : UserControl
             UpdateSummary();
             UpdateSelectionStatisticsText();
             SelectionStatusText.Text = $"Selection: {_session.SelectedIndices.Count}";
+            UpdateSaveState();
         }
         finally
         {
@@ -865,7 +941,10 @@ public partial class WaferMapView : UserControl
 
         try
         {
-            _session.ImportProfile(dialog.FileName);
+            if (_session.ImportProfile(dialog.FileName))
+            {
+                _useRecalculatedHeaderStatistics = false;
+            }
             RefreshAfterProfileChange();
             MessageBox.Show(
                 Window.GetWindow(this),
@@ -1094,7 +1173,10 @@ public partial class WaferMapView : UserControl
 
         try
         {
-            _session.ResetRules();
+            if (_session.ResetRules())
+            {
+                _useRecalculatedHeaderStatistics = false;
+            }
             RefreshAfterRuleSetChange();
         }
         catch (Exception exception) when (IsConfigurationException(exception))
@@ -1108,12 +1190,19 @@ public partial class WaferMapView : UserControl
         _isRebindingRules = true;
         try
         {
-            _session.ApplyRuleChanges();
+            var serializationRulesChanged = _session.ApplyRuleChanges();
+            if (serializationRulesChanged)
+            {
+                _useRecalculatedHeaderStatistics = false;
+            }
+
             MapControl.Rules = _session.CurrentRules;
             BindSessionCollections();
+            RefreshBinEditChoices();
             UpdateSummary();
             UpdateSelectionStatisticsText();
             MapControl.RequestRender();
+            UpdateSaveState();
         }
         finally
         {
@@ -1152,9 +1241,20 @@ public partial class WaferMapView : UserControl
 
     private void OnApplyBinEditClick(object sender, RoutedEventArgs e)
     {
-        var custom = EditNewBinTextBox.Text.Trim();
-        var symbol = custom.Length > 0
-            ? custom
+        var rawCustom = EditNewBinTextBox.Text;
+        if (rawCustom.Length > 0 && string.IsNullOrWhiteSpace(rawCustom))
+        {
+            MessageBox.Show(
+                Window.GetWindow(this),
+                "Bin 符号不能为空，且不能包含空白字符。",
+                "修改失败",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        var symbol = rawCustom.Length > 0
+            ? rawCustom.Trim()
             : (EditTargetBinComboBox.SelectedItem as BinChoice)?.Symbol;
 
         if (string.IsNullOrWhiteSpace(symbol) || symbol.Any(char.IsWhiteSpace))
@@ -1172,6 +1272,9 @@ public partial class WaferMapView : UserControl
         {
             return;
         }
+
+        _useRecalculatedHeaderStatistics = false;
+        EditNewBinTextBox.Clear();
 
         MapControl.Document = _session.CurrentDocument;
         MapControl.Rules = _session.CurrentRules;
@@ -1194,6 +1297,7 @@ public partial class WaferMapView : UserControl
             UpdateSummary();
             UpdateSelectionStatisticsText();
             MapControl.RequestRender();
+            UpdateSaveState();
         }
         finally
         {
@@ -1283,10 +1387,12 @@ public partial class WaferMapView : UserControl
             $"坐标范围: X 0-{document.Width - 1}, Y 0-{document.Height - 1}\n" +
             $"文件: {_session.CurrentFilePath}" +
             extraHeaders;
-        HeaderStatisticsText.Text =
-            $"PASS: {DisplayCount(metadata.HeaderPass)}    FAIL: {DisplayCount(metadata.HeaderFail)}";
-
         var statistics = _session.Statistics;
+        var showRecalculatedHeaders =
+            _useRecalculatedHeaderStatistics && document.Format == WaferMapFormat.Classic;
+        HeaderStatisticsText.Text = showRecalculatedHeaders
+            ? $"PASS: {statistics.PassCount:N0}    FAIL: {statistics.FailCount:N0}"
+            : $"PASS: {DisplayCount(metadata.HeaderPass)}    FAIL: {DisplayCount(metadata.HeaderFail)}";
         ActualStatisticsText.Text =
             $"矩阵位置: {document.CellCount:N0}    纳入统计: {statistics.StatisticsIncludedCells:N0}\n" +
             $"无芯片: {statistics.NoDieCount:N0}    有芯片: {statistics.HasDieCount:N0}\n" +
@@ -1302,12 +1408,14 @@ public partial class WaferMapView : UserControl
             $"自定义分类: {filtered.CustomCount:N0}\n" +
             $"良率: {filtered.YieldPercent:F2}%";
 
-        if (metadata.HeaderPass is int headerPass && headerPass != statistics.PassCount)
+        if (!showRecalculatedHeaders && metadata.HeaderPass is int headerPass &&
+            headerPass != statistics.PassCount)
         {
             warnings.Add($"文件头 PASS={headerPass:N0}，重算 PASS={statistics.PassCount:N0}");
         }
 
-        if (metadata.HeaderFail is int headerFail && headerFail != statistics.FailCount)
+        if (!showRecalculatedHeaders && metadata.HeaderFail is int headerFail &&
+            headerFail != statistics.FailCount)
         {
             warnings.Add($"文件头 FAIL={headerFail:N0}，重算 FAIL={statistics.FailCount:N0}");
         }
