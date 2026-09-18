@@ -419,8 +419,16 @@ public partial class WaferMapView : UserControl
             return;
         }
 
+        var hostWindow = _hostWindow;
+        if (hostWindow is null)
+        {
+            return;
+        }
+
         _allowClose = true;
-        _hostWindow?.Close();
+        _ = hostWindow.Dispatcher.BeginInvoke(
+            DispatcherPriority.Normal,
+            new Action(hostWindow.Close));
     }
 
     private void ShowSaveError(string message)
