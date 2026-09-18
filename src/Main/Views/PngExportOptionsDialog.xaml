@@ -1,4 +1,4 @@
-<Window x:Class="WaferMap.Views.PngExportOptionsDialog"
+<Window x:Class="Main.Views.PngExportOptionsDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="PNG 导出选项"
@@ -11,7 +11,7 @@
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/WaferMap;component/Themes/IndustrialTheme.xaml" />
+                <ResourceDictionary Source="/Main;component/Themes/IndustrialTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>

@@ -43,3 +43,7 @@ The application uses a dense industrial-control aesthetic: neutral charcoal surf
 The shared theme applies to the main workspace, toolbar, status bar, tabs, data grids, side panel, dialogs, print preview chrome, inputs, buttons, toggle buttons, checkboxes, radio buttons, combo boxes, list boxes, and scrollbars.
 
 Print-paper content remains light because it represents physical output.
+
+## UI Ownership
+
+`Main` owns all application UI and dialog code. `WaferMap` exposes only `WaferMapControl` plus non-visual interfaces and services, so the map library has no application pages, windows, or settings UI.

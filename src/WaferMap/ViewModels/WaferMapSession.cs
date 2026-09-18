@@ -2,12 +2,13 @@ using System.IO;
 using WaferMap.Configuration;
 using WaferMap.Models;
 using WaferMap.Parsing;
+using WaferMap.Abstractions;
 using WaferMap.Rules;
 using WaferMap.Services;
 
 namespace WaferMap.ViewModels;
 
-public sealed class WaferMapSession : ObservableObject
+public sealed class WaferMapSession : ObservableObject, IWaferMapSession
 {
     private readonly TextWaferMapParser _parser = new();
     private readonly WaferMapSettingsStore _settingsStore;

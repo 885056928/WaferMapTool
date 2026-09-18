@@ -2,6 +2,11 @@
 
 Windows WPF WaferMap viewer.
 
+## Architecture
+
+- `Main` is the startup project and owns the window, toolbar, settings panel, status bar, dialogs, print preview, and all UI interactions.
+- `WaferMap` is the reusable map library. Its only UI element is `WaferMapControl`; map state and operations are exposed through `IWaferMapSession` and the public parsing, rendering, rule, search, import, export, and save services.
+
 ## Requirements
 
 - Windows 10 or later

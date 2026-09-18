@@ -5,7 +5,7 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="pack://application:,,,/WaferMap;component/Themes/IndustrialTheme.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/Main;component/Themes/IndustrialTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

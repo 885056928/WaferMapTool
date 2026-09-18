@@ -1,4 +1,4 @@
-<Window x:Class="WaferMap.Views.BinColorDialog"
+<Window x:Class="Main.Views.BinColorDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="选择 Bin 颜色"
@@ -10,7 +10,7 @@
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/WaferMap;component/Themes/IndustrialTheme.xaml" />
+                <ResourceDictionary Source="/Main;component/Themes/IndustrialTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>

@@ -6,7 +6,7 @@ using WaferMap.Models;
 using WaferMap.Rules;
 using WaferMap.Services;
 
-namespace WaferMap.Views;
+namespace Main.Views;
 
 public partial class PrintPreviewWindow : Window
 {

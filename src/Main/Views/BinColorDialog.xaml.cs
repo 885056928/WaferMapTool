@@ -5,7 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using SkiaSharp;
 
-namespace WaferMap.Views;
+namespace Main.Views;
 
 public partial class BinColorDialog : Window, INotifyPropertyChanged
 {

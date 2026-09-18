@@ -1,7 +1,7 @@
 using System.Windows;
 using WaferMap.Services;
 
-namespace WaferMap.Views;
+namespace Main.Views;
 
 public partial class PngExportOptionsDialog : Window
 {
