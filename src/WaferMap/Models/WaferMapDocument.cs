@@ -44,6 +44,10 @@ public sealed class WaferMapDocument
     {
         ArgumentNullException.ThrowIfNull(cellIndices);
         ArgumentException.ThrowIfNullOrWhiteSpace(symbol);
+        if (symbol.Any(char.IsWhiteSpace))
+        {
+            throw new ArgumentException("Bin symbols cannot contain whitespace.", nameof(symbol));
+        }
 
         var symbols = Symbols.ToList();
         var symbolId = symbols.IndexOf(symbol);
