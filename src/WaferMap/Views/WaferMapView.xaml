@@ -90,8 +90,8 @@
                           FontWeight="SemiBold"
                           ToolTip="打开右侧信息面板">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock HorizontalAlignment="Center" Text="参" />
-                    <TextBlock HorizontalAlignment="Center" Text="数" />
+                    <TextBlock HorizontalAlignment="Center" Text="设" />
+                    <TextBlock HorizontalAlignment="Center" Text="置" />
                 </StackPanel>
             </ToggleButton>
 
@@ -320,6 +320,28 @@
                         </ListBox.ItemTemplate>
                         </ListBox>
                     </DockPanel>
+                </TabItem>
+
+                <TabItem Header="芯片编辑">
+                    <StackPanel Margin="14">
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="修改芯片 Bin" />
+                        <TextBlock x:Name="EditSelectionCountText"
+                                   Margin="0,8,0,0"
+                                   Foreground="{StaticResource MutedTextBrush}"
+                                   Text="尚未选中芯片。" />
+                        <TextBlock Margin="0,14,0,0" Text="目标 Bin" />
+                        <ComboBox x:Name="EditTargetBinComboBox"
+                                  Margin="0,6,0,0"
+                                  DisplayMemberPath="DisplayText" />
+                        <TextBlock Margin="0,12,0,0" Text="或输入新的 Bin 符号" />
+                        <TextBox x:Name="EditNewBinTextBox" Margin="0,6,0,0" />
+                        <Button x:Name="ApplyBinEditButton"
+                                Margin="0,14,0,0"
+                                HorizontalAlignment="Left"
+                                Click="OnApplyBinEditClick"
+                                Content="应用修改"
+                                IsEnabled="False" />
+                    </StackPanel>
                 </TabItem>
 
                 <TabItem Header="选区">

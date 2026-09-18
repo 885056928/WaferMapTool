@@ -17,6 +17,8 @@ namespace WaferMap.Views;
 
 public partial class WaferMapView : UserControl
 {
+    private sealed record BinChoice(string Symbol, string DisplayText);
+
     private readonly WaferMapSession _session = new();
     private IReadOnlyList<BinRuleViewModel> _subscribedRuleRows = Array.Empty<BinRuleViewModel>();
     private IReadOnlyList<int> _searchMatches = Array.Empty<int>();
@@ -37,6 +39,8 @@ public partial class WaferMapView : UserControl
         RulesGrid.ItemsSource = _session.RuleRows;
         LegendList.ItemsSource = _session.LegendItems;
         SubscribeToRuleRows(_session.RuleRows);
+
+        RefreshBinEditChoices();
 
         MapControl.Cursor = Cursors.SizeAll;
         MapControl.ViewportChanged += OnMapViewportChanged;
@@ -164,9 +168,11 @@ public partial class WaferMapView : UserControl
         _currentSearchMatchIndex = -1;
         SearchBox.Clear();
         _session.SetSelection(Array.Empty<int>());
+        UpdateBinEditState();
         SelectionStatusText.Text = "Selection: 0";
 
         BindSessionCollections();
+        RefreshBinEditChoices();
         BindProfileControls();
         ApplyActiveDisplayOptions();
         EmptyStateText.Visibility = Visibility.Collapsed;
@@ -327,6 +333,7 @@ public partial class WaferMapView : UserControl
     {
         MapControl.SelectedIndices = new HashSet<int>();
         _session.SetSelection(Array.Empty<int>());
+        UpdateBinEditState();
         SelectionStatusText.Text = "Selection: 0";
         UpdateSelectionStatisticsText();
         ClearSearch();
@@ -504,6 +511,7 @@ public partial class WaferMapView : UserControl
             MapControl.ActiveProfileName = _session.ActiveProfileName;
             MapControl.SelectedIndices = _session.SelectedIndices.ToHashSet();
             BindSessionCollections();
+            RefreshBinEditChoices();
             BindProfileControls();
             ApplyActiveDisplayOptions();
             ApplyCategoryVisibilityControls();
@@ -642,6 +650,7 @@ public partial class WaferMapView : UserControl
     private void OnMapSelectionChanged(object? sender, WaferMap.Controls.SelectionChangedEventArgs e)
     {
         _session.SetSelection(e.CellIndices);
+        UpdateBinEditState();
         MapControl.SelectedIndices = e.CellIndices.ToHashSet();
         SelectionStatusText.Text = $"Selection: {e.CellIndices.Count}";
         UpdateSelectionStatisticsText();
@@ -969,6 +978,67 @@ public partial class WaferMapView : UserControl
         }
     }
 
+    private void RefreshBinEditChoices()
+    {
+        var previousSymbol = (EditTargetBinComboBox.SelectedItem as BinChoice)?.Symbol;
+        var choices = _session.RuleRows
+            .Select(rule => new BinChoice(
+                rule.Symbol,
+                $"{rule.Symbol} | {rule.Category} | {rule.DisplayName}"))
+            .ToArray();
+
+        EditTargetBinComboBox.ItemsSource = choices;
+        EditTargetBinComboBox.SelectedItem =
+            choices.FirstOrDefault(choice => string.Equals(
+                choice.Symbol,
+                previousSymbol,
+                StringComparison.Ordinal)) ??
+            choices.FirstOrDefault();
+
+        UpdateBinEditState();
+    }
+
+    private void UpdateBinEditState()
+    {
+        var count = _session.SelectedIndices.Count;
+        EditSelectionCountText.Text = count == 0
+            ? "尚未选中芯片。"
+            : $"当前选中 {count:N0} 个芯片。";
+        ApplyBinEditButton.IsEnabled = count > 0;
+    }
+
+    private void OnApplyBinEditClick(object sender, RoutedEventArgs e)
+    {
+        var custom = EditNewBinTextBox.Text.Trim();
+        var symbol = custom.Length > 0
+            ? custom
+            : (EditTargetBinComboBox.SelectedItem as BinChoice)?.Symbol;
+
+        if (string.IsNullOrWhiteSpace(symbol) || symbol.Any(char.IsWhiteSpace))
+        {
+            MessageBox.Show(
+                Window.GetWindow(this),
+                "Bin 符号不能为空，且不能包含空白字符。",
+                "修改失败",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        if (!_session.ChangeSelectedCellsBin(symbol))
+        {
+            return;
+        }
+
+        MapControl.Document = _session.CurrentDocument;
+        MapControl.Rules = _session.CurrentRules;
+        BindSessionCollections();
+        RefreshBinEditChoices();
+        UpdateSummary();
+        UpdateSelectionStatisticsText();
+        MapControl.RequestRender();
+    }
+
     private void RefreshAfterRuleSetChange()
     {
         _isRebindingRules = true;
@@ -976,6 +1046,7 @@ public partial class WaferMapView : UserControl
         {
             MapControl.Rules = _session.CurrentRules;
             BindSessionCollections();
+            RefreshBinEditChoices();
             UpdateSummary();
             UpdateSelectionStatisticsText();
             MapControl.RequestRender();
