@@ -16,6 +16,7 @@ public sealed class WaferMapSession : ObservableObject
 
     private string? _currentFilePath;
     private WaferMapDocument? _currentDocument;
+    private bool _isDirty;
     private BinRuleSet _currentRules = BinRuleSet.CreateDefault();
     private WaferMapStatistics _statistics = WaferMapStatistics.Empty;
     private WaferMapStatistics _filteredStatistics = WaferMapStatistics.Empty;
@@ -42,6 +43,20 @@ public sealed class WaferMapSession : ObservableObject
         get => _currentDocument;
         private set => SetProperty(ref _currentDocument, value);
     }
+
+    public bool IsDirty
+    {
+        get => _isDirty;
+        private set
+        {
+            if (SetProperty(ref _isDirty, value))
+            {
+                RaisePropertyChanged(nameof(CanSave));
+            }
+        }
+    }
+
+    public bool CanSave => CurrentDocument is not null && IsDirty;
 
     public BinRuleSet CurrentRules
     {
@@ -103,6 +118,68 @@ public sealed class WaferMapSession : ObservableObject
         _selectedIndices = Array.Empty<int>();
         SelectionStatistics = WaferMapStatistics.Empty;
         SetCurrentRules(rules);
+        IsDirty = false;
+        RaiseAllProperties();
+    }
+
+    public bool ChangeSelectedCellsBin(string symbol)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(symbol);
+        if (symbol.Any(char.IsWhiteSpace))
+        {
+            throw new ArgumentException("Bin symbol cannot contain whitespace.", nameof(symbol));
+        }
+
+        if (CurrentDocument is null || _selectedIndices.Count == 0)
+        {
+            return false;
+        }
+
+        var normalized = symbol.Trim();
+        var document = CurrentDocument;
+        var changesDocument = false;
+        foreach (var index in _selectedIndices)
+        {
+            if (!string.Equals(
+                    document.Symbols[document.CellSymbolIds.Span[index]],
+                    normalized,
+                    StringComparison.Ordinal))
+            {
+                changesDocument = true;
+                break;
+            }
+        }
+
+        if (!changesDocument)
+        {
+            return false;
+        }
+
+        CurrentDocument = document.WithCellSymbol(_selectedIndices, normalized);
+        CurrentRules.MergeDiscoveredSymbols(CurrentDocument.Symbols, CurrentDocument.Format);
+        SetCurrentRules(CurrentRules);
+        IsDirty = true;
+        RaiseAllProperties();
+        return true;
+    }
+
+    public async Task SaveModifiedAsync(
+        string path,
+        CancellationToken cancellationToken = default)
+    {
+        if (CurrentDocument is null)
+        {
+            throw new InvalidOperationException("No wafer map is loaded.");
+        }
+
+        await WaferMapWriter.WriteFileAsync(
+            path,
+            CurrentDocument,
+            CurrentRules,
+            cancellationToken);
+
+        CurrentFilePath = Path.GetFullPath(path);
+        IsDirty = false;
         RaiseAllProperties();
     }
 
@@ -442,6 +519,8 @@ public sealed class WaferMapSession : ObservableObject
     {
         RaisePropertyChanged(nameof(CurrentFilePath));
         RaisePropertyChanged(nameof(CurrentDocument));
+        RaisePropertyChanged(nameof(IsDirty));
+        RaisePropertyChanged(nameof(CanSave));
         RaisePropertyChanged(nameof(CurrentRules));
         RaisePropertyChanged(nameof(Statistics));
         RaisePropertyChanged(nameof(FilteredStatistics));
