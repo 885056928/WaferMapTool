@@ -12,8 +12,8 @@ public sealed class WaferMapRenderOptions
     public double CellGap { get; set; } = 0.08;
     public bool InvertX { get; set; }
     public bool InvertY { get; set; }
-    public string BackgroundColor { get; set; } = "#11161C";
-    public string NoDieColor { get; set; } = "#2A3038";
+    public string BackgroundColor { get; set; } = "#16191B";
+    public string NoDieColor { get; set; } = "#242A2E";
     public BinCategoryVisibility CategoryVisibility { get; set; } = new();
 
     public void ApplyDisplayOptions(DisplayOptions options)

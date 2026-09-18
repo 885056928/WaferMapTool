@@ -7,7 +7,14 @@
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner">
-    <Grid Margin="18" Background="#18212B">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/WaferMap;component/Themes/IndustrialTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <Grid Margin="18" Background="{StaticResource SurfaceBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -15,7 +22,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Foreground="#EAF0F6"
+        <TextBlock Foreground="{StaticResource TextBrush}"
                    FontSize="16"
                    FontWeight="SemiBold"
                    Text="Bin 颜色" />
@@ -23,19 +30,19 @@
         <StackPanel Grid.Row="1" Margin="0,14,0,0">
             <Border Height="58"
                     Background="{Binding PreviewBrush, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                    BorderBrush="#465565"
+                    BorderBrush="{StaticResource BorderBrush}"
                     BorderThickness="1"
                     CornerRadius="4" />
             <TextBox x:Name="ColorTextBox"
                      Margin="0,12,0,0"
                      Padding="8,6"
-                     Background="#10161D"
-                     BorderBrush="#465565"
-                     Foreground="#EAF0F6"
-                     FontFamily="Consolas"
+                     Background="{StaticResource CanvasBrush}"
+                     BorderBrush="{StaticResource BorderBrush}"
+                     Foreground="{StaticResource TextBrush}"
+                     FontFamily="{StaticResource DataFont}"
                      TextChanged="OnColorTextChanged" />
             <TextBlock Margin="0,6,0,0"
-                       Foreground="#9FB0C0"
+                       Foreground="{StaticResource MutedTextBrush}"
                        Text="输入 #RRGGBB 或 #AARRGGBB，例如 #E53935。" />
         </StackPanel>
 
@@ -53,7 +60,7 @@
                             Height="42"
                             Margin="3"
                             Background="{Binding}"
-                            BorderBrush="#5A6877"
+                            BorderBrush="{StaticResource StrongBorderBrush}"
                             BorderThickness="1"
                             Tag="{Binding}"
                             ToolTip="{Binding}"

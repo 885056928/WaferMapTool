@@ -1,0 +1,45 @@
+# WaferMapTool Industrial Gray Design
+
+## Direction
+
+The application uses a dense industrial-control aesthetic: neutral charcoal surfaces, clear structural borders, restrained safety-amber highlights, and data-first typography. Decoration stays minimal; hierarchy comes from surface contrast, spacing, and consistent control states.
+
+## Color Tokens
+
+- Canvas: `#16191B`
+- Surface: `#202428`
+- Raised surface: `#292E33`
+- Hover surface: `#33393E`
+- Border: `#444C52`
+- Strong border: `#5A646B`
+- Primary text: `#E3E6E8`
+- Muted text: `#A6ADB3`
+- Safety accent: `#D8A23A`
+- Accent hover: `#E5B54B`
+- Error: `#D24B45`
+
+## Typography
+
+- UI text: `Segoe UI`
+- Data, coordinates, Bin values: `Consolas`
+
+## Geometry
+
+- Corner radius: 2-4 px
+- Border thickness: 1 px
+- Compact toolbar and panel spacing
+- Flat surfaces; no gradients or decorative shadows except standard modal/tooltip elevation
+
+## Interaction States
+
+- Hover: one surface step lighter
+- Focus: safety-amber border
+- Selected/checked: safety-amber surface or underline
+- Disabled: 45% opacity
+- Destructive/error: error color
+
+## Application Scope
+
+The shared theme applies to the main workspace, toolbar, status bar, tabs, data grids, side panel, dialogs, print preview chrome, inputs, buttons, toggle buttons, checkboxes, radio buttons, combo boxes, list boxes, and scrollbars.
+
+Print-paper content remains light because it represents physical output.

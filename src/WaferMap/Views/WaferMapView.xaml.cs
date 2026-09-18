@@ -222,24 +222,6 @@ public partial class WaferMapView : UserControl
         UpdateViewportStatus();
     }
 
-    private void OnActualSizeClick(object sender, RoutedEventArgs e)
-    {
-        if (MapControl.Document is null)
-        {
-            return;
-        }
-
-        var displaySize = RotationMath.GetDisplaySize(
-            MapControl.Document.Width,
-            MapControl.Document.Height,
-            MapControl.Viewport.Rotation);
-        MapControl.Viewport.Zoom = 1;
-        MapControl.Viewport.CenterX = displaySize.X / 2d;
-        MapControl.Viewport.CenterY = displaySize.Y / 2d;
-        MapControl.RequestRender();
-        UpdateViewportStatus();
-    }
-
     private void OnRotateClick(object sender, RoutedEventArgs e)
     {
         MapControl.RotateClockwise();

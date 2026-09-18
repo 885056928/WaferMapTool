@@ -8,152 +8,25 @@
              PreviewKeyDown="OnPreviewKeyDown"
              SnapsToDevicePixels="True">
     <UserControl.Resources>
-        <SolidColorBrush x:Key="PanelBrush" Color="#18212B" />
-        <SolidColorBrush x:Key="PanelAltBrush" Color="#121A23" />
-        <SolidColorBrush x:Key="LineBrush" Color="#33404D" />
-        <SolidColorBrush x:Key="TextBrush" Color="#EAF0F6" />
-        <SolidColorBrush x:Key="MutedTextBrush" Color="#9FB0C0" />
-        <SolidColorBrush x:Key="AccentBrush" Color="#00B8D4" />
-
-        <Style TargetType="Button">
-            <Setter Property="MinHeight" Value="28" />
-            <Setter Property="Padding" Value="10,3" />
-            <Setter Property="Margin" Value="2,0" />
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-            <Setter Property="Background" Value="#25313D" />
-            <Setter Property="BorderBrush" Value="#465565" />
-        </Style>
-
-        <Style TargetType="{x:Type ToggleButton}">
-            <Setter Property="MinHeight" Value="28" />
-            <Setter Property="Padding" Value="10,3" />
-            <Setter Property="Margin" Value="2,0" />
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-            <Setter Property="Background" Value="#25313D" />
-            <Setter Property="BorderBrush" Value="#465565" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type ToggleButton}">
-                        <Border x:Name="ToggleBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="3">
-                            <ContentPresenter Margin="{TemplateBinding Padding}"
-                                              HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              ContentSource="Content" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ToggleBorder" Property="Background" Value="#2B3A48" />
-                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="ToggleBorder" Property="Background" Value="#0E7490" />
-                                <Setter TargetName="ToggleBorder" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.45" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style TargetType="TextBox">
-            <Setter Property="Padding" Value="7,4" />
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-            <Setter Property="Background" Value="#10161D" />
-            <Setter Property="BorderBrush" Value="#465565" />
-            <Setter Property="CaretBrush" Value="{StaticResource TextBrush}" />
-        </Style>
-
-        <Style TargetType="DataGrid">
-            <Setter Property="Background" Value="{StaticResource PanelBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
-            <Setter Property="GridLinesVisibility" Value="Horizontal" />
-            <Setter Property="HorizontalGridLinesBrush" Value="#2A3642" />
-            <Setter Property="RowBackground" Value="{StaticResource PanelBrush}" />
-            <Setter Property="AlternatingRowBackground" Value="{StaticResource PanelAltBrush}" />
-            <Setter Property="HeadersVisibility" Value="Column" />
-        </Style>
-
-        <Style TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="#22303C" />
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
-            <Setter Property="Padding" Value="7,6" />
-        </Style>
-
-        <Style TargetType="{x:Type TabItem}">
-            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
-            <Setter Property="Background" Value="#22303C" />
-            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
-            <Setter Property="Padding" Value="14,8" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type TabItem}">
-                        <Grid Margin="0,2,2,0" SnapsToDevicePixels="True">
-                            <Border x:Name="TabBorder"
-                                    Background="{TemplateBinding Background}"
-                                    BorderBrush="{TemplateBinding BorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="4,4,0,0">
-                                <ContentPresenter x:Name="HeaderContent"
-                                                  Margin="{TemplateBinding Padding}"
-                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                                  ContentSource="Header"
-                                                  RecognizesAccessKey="True"
-                                                  TextElement.Foreground="{TemplateBinding Foreground}" />
-                            </Border>
-                            <Border x:Name="SelectedAccent"
-                                    Height="3"
-                                    VerticalAlignment="Bottom"
-                                    Background="{StaticResource AccentBrush}"
-                                    CornerRadius="2,2,0,0"
-                                    Visibility="Collapsed" />
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="TabBorder" Property="Background" Value="#2B3A48" />
-                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="TabBorder" Property="Background" Value="{StaticResource PanelAltBrush}" />
-                                <Setter TargetName="TabBorder" Property="BorderBrush" Value="#48687A" />
-                                <Setter TargetName="SelectedAccent" Property="Visibility" Value="Visible" />
-                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.45" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/WaferMap;component/Themes/IndustrialTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </UserControl.Resources>
 
-    <Grid Background="#11161C">
+    <Grid Background="{StaticResource CanvasBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ToolBarTray Grid.Row="0" Background="#1A222C">
-            <ToolBar Background="#1A222C" Foreground="{StaticResource TextBrush}">
+        <ToolBarTray Grid.Row="0" Background="{StaticResource SurfaceBrush}">
+            <ToolBar Background="{StaticResource SurfaceBrush}" Foreground="{StaticResource TextBrush}">
                 <Button Click="OnOpenClick" Content="打开" />
                 <Separator />
                 <Button Click="OnFitClick" Content="适应窗口" />
-                <Button Click="OnActualSizeClick" Content="100%" />
                 <Button Click="OnRotateClick" Content="旋转 90°" />
                 <Separator />
                 <TextBox x:Name="SearchBox"
@@ -187,7 +60,7 @@
 
             <Border Grid.ColumnSpan="2"
                     Margin="8"
-                    Background="#11161C"
+                    Background="{StaticResource CanvasBrush}"
                     BorderBrush="{StaticResource LineBrush}"
                     BorderThickness="1">
                 <Grid>
@@ -298,7 +171,7 @@
                             </Border>
                             <TextBlock x:Name="WarningText"
                                        Margin="0,12,0,0"
-                                       Foreground="#FFB300"
+                                       Foreground="{StaticResource AccentBrush}"
                                        TextWrapping="Wrap" />
                         </StackPanel>
                     </ScrollViewer>
@@ -354,7 +227,7 @@
                                                 <Border Width="18"
                                                         Height="18"
                                                         Background="{Binding ColorHex}"
-                                                        BorderBrush="#6B7A89"
+                                                        BorderBrush="{StaticResource StrongBorderBrush}"
                                                         BorderThickness="1" />
                                                 <Button Margin="5,0,0,0"
                                                         Padding="5,1"
@@ -374,7 +247,7 @@
                                 <DataGridTemplateColumn Width="70" Header="状态">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <CheckBox Foreground="#FFB300"
+                                            <CheckBox Foreground="{StaticResource AccentBrush}"
                                                       IsChecked="{Binding IsConfirmed, UpdateSourceTrigger=PropertyChanged}"
                                                       Content="{Binding StatusText}"
                                                       ToolTip="勾选表示已确认此 Bin 的分类。" />
@@ -424,7 +297,7 @@
                                             Height="15"
                                             HorizontalAlignment="Left"
                                             Background="{Binding ColorHex}"
-                                            BorderBrush="#6B7A89"
+                                            BorderBrush="{StaticResource StrongBorderBrush}"
                                             BorderThickness="1" />
                                     <TextBlock Grid.Column="1"
                                                FontFamily="Consolas"
@@ -463,7 +336,7 @@
         </Grid>
 
         <StatusBar Grid.Row="2"
-                   Background="#1A222C"
+                   Background="{StaticResource SurfaceBrush}"
                    Foreground="{StaticResource TextBrush}">
             <StatusBarItem>
                 <TextBlock x:Name="CursorStatusText" Text="X: -  Y: -  Bin: -" />
@@ -479,7 +352,7 @@
             <Separator />
             <StatusBarItem>
                 <TextBlock x:Name="WarningStatusText"
-                           Foreground="#FFB300"
+                           Foreground="{StaticResource AccentBrush}"
                            Text="无警告"
                            TextTrimming="CharacterEllipsis" />
             </StatusBarItem>

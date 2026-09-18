@@ -10,12 +10,12 @@ public sealed class WaferMapRenderer
 {
     private static readonly SKColor DefaultBackgroundColor = new(0x11, 0x16, 0x1C);
     private static readonly SKColor DefaultNoDieColor = new(0x2A, 0x30, 0x38);
-    private static readonly SKColor DefaultFailColor = new(0xD3, 0x2F, 0x2F);
+    private static readonly SKColor DefaultFailColor = new(0xD2, 0x4B, 0x45);
     private static readonly SKColor GridColor = new(0xD8, 0xDE, 0xE4, 0xB0);
     private static readonly SKColor CoordinateColor = new(0xD5, 0xDE, 0xE8);
-    private static readonly SKColor FlatColor = new(0xE8, 0xF0, 0xF7);
-    private static readonly SKColor SelectionColor = new(0xFF, 0xB3, 0x00);
-    private static readonly SKColor SearchColor = new(0x00, 0xE5, 0xFF);
+    private static readonly SKColor FlatColor = new(0xE3, 0xE6, 0xE8);
+    private static readonly SKColor SelectionColor = new(0xD8, 0xA2, 0x3A);
+    private static readonly SKColor SearchColor = new(0x6C, 0xB7, 0xD6);
     private static readonly SKColor HoverColor = SKColors.White;
     private static readonly SKColor AxisBackgroundColor = new(0x11, 0x16, 0x1C, 0xE6);
     private static readonly SKColor AxisBorderColor = new(0x44, 0x54, 0x63);

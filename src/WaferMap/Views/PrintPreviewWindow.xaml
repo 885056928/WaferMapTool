@@ -6,32 +6,14 @@
         Height="820"
         MinWidth="760"
         MinHeight="560"
-        Background="#18212B"
+        Background="{StaticResource CanvasBrush}"
         WindowStartupLocation="CenterOwner">
     <Window.Resources>
-        <SolidColorBrush x:Key="PanelBrush" Color="#18212B" />
-        <SolidColorBrush x:Key="TextBrush" Color="#EAF0F6" />
-        <SolidColorBrush x:Key="MutedTextBrush" Color="#9FB0C0" />
-        <SolidColorBrush x:Key="LineBrush" Color="#33404D" />
-
-        <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-        </Style>
-        <Style TargetType="Button">
-            <Setter Property="MinHeight" Value="30" />
-            <Setter Property="Padding" Value="14,4" />
-            <Setter Property="Margin" Value="4,0" />
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-            <Setter Property="Background" Value="#25313D" />
-            <Setter Property="BorderBrush" Value="#465565" />
-        </Style>
-        <Style TargetType="ComboBox">
-            <Setter Property="MinWidth" Value="112" />
-            <Setter Property="Padding" Value="8,3" />
-            <Setter Property="Foreground" Value="#11161C" />
-            <Setter Property="Background" Value="#F3F6F8" />
-            <Setter Property="BorderBrush" Value="#465565" />
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/WaferMap;component/Themes/IndustrialTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Window.Resources>
 
     <Grid Margin="12">
@@ -68,11 +50,11 @@
         </Grid>
 
         <Border Grid.Row="1"
-                Background="#11161C"
+                Background="{StaticResource CanvasBrush}"
                 BorderBrush="{StaticResource LineBrush}"
                 BorderThickness="1">
             <DocumentViewer x:Name="PreviewViewer"
-                             Background="#11161C"
+                             Background="{StaticResource CanvasBrush}"
                              Foreground="{StaticResource TextBrush}" />
         </Border>
 

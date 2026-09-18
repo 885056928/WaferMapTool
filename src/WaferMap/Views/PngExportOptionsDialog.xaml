@@ -7,8 +7,15 @@
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Background="#18212B">
-    <Grid Margin="18">
+        Background="{StaticResource CanvasBrush}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/WaferMap;component/Themes/IndustrialTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <Grid Margin="18" Background="{StaticResource SurfaceBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -18,7 +25,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Foreground="#EAF0F6"
+        <TextBlock Foreground="{StaticResource TextBrush}"
                    FontSize="16"
                    FontWeight="SemiBold"
                    Text="PNG 导出选项" />
@@ -26,39 +33,39 @@
         <GroupBox Grid.Row="1"
                   Margin="0,14,0,0"
                   Padding="10"
-                  Foreground="#EAF0F6"
+                  Foreground="{StaticResource TextBrush}"
                   Header="导出范围">
             <StackPanel>
                 <RadioButton x:Name="FullMapRadio"
-                             Foreground="#EAF0F6"
+                             Foreground="{StaticResource TextBrush}"
                              Content="完整地图"
                              IsChecked="True" />
                 <RadioButton x:Name="CurrentViewRadio"
                              Margin="0,8,0,0"
-                             Foreground="#EAF0F6"
+                             Foreground="{StaticResource TextBrush}"
                              Content="当前视图" />
             </StackPanel>
         </GroupBox>
 
         <StackPanel Grid.Row="2" Margin="0,14,0,0">
-            <TextBlock Foreground="#9FB0C0" Text="输出倍率" />
+            <TextBlock Foreground="{StaticResource MutedTextBrush}" Text="输出倍率" />
             <TextBox x:Name="ScaleTextBox"
                      Margin="0,6,0,0"
                      Width="120"
                      HorizontalAlignment="Left"
-                     Background="#10161D"
-                     BorderBrush="#465565"
-                     Foreground="#EAF0F6"
+                     Background="{StaticResource CanvasBrush}"
+                     BorderBrush="{StaticResource BorderBrush}"
+                     Foreground="{StaticResource TextBrush}"
                      Text="2" />
         </StackPanel>
 
         <StackPanel Grid.Row="3" Margin="0,14,0,0">
             <CheckBox x:Name="StatisticsCheckBox"
-                      Foreground="#EAF0F6"
+                      Foreground="{StaticResource TextBrush}"
                       Content="包含统计信息" />
             <CheckBox x:Name="LegendCheckBox"
                       Margin="0,8,0,0"
-                      Foreground="#EAF0F6"
+                      Foreground="{StaticResource TextBrush}"
                       Content="包含图例" />
         </StackPanel>
 
