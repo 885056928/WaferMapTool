@@ -29,6 +29,7 @@ public partial class WaferMapView : UserControl
     private readonly DispatcherTimer _sidePanelHideTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private Window? _hostWindow;
     private bool _allowClose;
+    private bool _isSaving;
 
     public WaferMapView()
     {
@@ -256,13 +257,13 @@ public partial class WaferMapView : UserControl
 
     private void UpdateSaveState()
     {
-        SaveMapButton.IsEnabled = _session.CanSave;
+        SaveMapButton.IsEnabled = !_isSaving && _session.CanSave;
         DirtyStateText.Text = _session.IsDirty ? "已修改，未保存" : "已保存";
     }
 
     private async Task<bool> TrySaveMapAsync()
     {
-        if (!_session.CanSave)
+        if (_isSaving || !_session.CanSave)
         {
             return false;
         }
@@ -283,6 +284,10 @@ public partial class WaferMapView : UserControl
             return false;
         }
 
+        _isSaving = true;
+        UpdateSaveState();
+        IsEnabled = false;
+
         try
         {
             await _session.SaveModifiedAsync(dialog.FileName);
@@ -292,8 +297,13 @@ public partial class WaferMapView : UserControl
             ShowSaveError(exception.Message);
             return false;
         }
+        finally
+        {
+            IsEnabled = true;
+            _isSaving = false;
+            UpdateSaveState();
+        }
 
-        UpdateSaveState();
         UpdateSummary();
         return true;
     }
@@ -303,6 +313,11 @@ public partial class WaferMapView : UserControl
 
     private async Task<bool> ConfirmContinueWithUnsavedChangesAsync()
     {
+        if (_isSaving)
+        {
+            return false;
+        }
+
         if (!_session.IsDirty)
         {
             return true;
