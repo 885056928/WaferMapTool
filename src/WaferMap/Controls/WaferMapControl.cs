@@ -97,6 +97,22 @@ public sealed class WaferMapControl : SKElement
         }
     }
 
+    public void ReplaceDocumentPreservingViewport(WaferMapDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        if (ReferenceEquals(_document, document))
+        {
+            RequestRender();
+            return;
+        }
+
+        _document = document;
+        _needsInitialFit = false;
+        _lastHoveredIndex = null;
+        CancelInteraction();
+        RequestRender();
+    }
+
     public BinRuleSet Rules
     {
         get => _rules;

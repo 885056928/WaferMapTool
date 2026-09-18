@@ -1276,13 +1276,12 @@ public partial class WaferMapView : UserControl
         _useRecalculatedHeaderStatistics = false;
         EditNewBinTextBox.Clear();
 
-        MapControl.Document = _session.CurrentDocument;
+        MapControl.ReplaceDocumentPreservingViewport(_session.CurrentDocument!);
         MapControl.Rules = _session.CurrentRules;
         BindSessionCollections();
         RefreshBinEditChoices();
         UpdateSummary();
         UpdateSelectionStatisticsText();
-        MapControl.RequestRender();
         UpdateSaveState();
     }
 
