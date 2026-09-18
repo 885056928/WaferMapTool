@@ -35,6 +35,8 @@ dotnet run --project .\src\Main\Main.csproj -c Release -- "H:\maps\KQ06005_04.tx
 ## Features
 
 - Parse WaferMap text files with configurable Bin rules.
+- Edit selected die bins in the Settings panel.
+- Save modified maps in the original text format.
 - Pan, zoom, fit, rotate, hover, box select, search, and filter.
 - Edit Bin category, display name, color, visibility, and statistics inclusion.
 - Export PNG and CSV.
