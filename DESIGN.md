@@ -23,6 +23,13 @@ The application uses a dense industrial-control aesthetic: neutral charcoal surf
 - UI text: `Segoe UI`
 - Data, coordinates, Bin values: `Consolas`
 
+## Settings Panel
+
+- The right settings drawer is 540 px wide so rule labels, Bin names, display names, and action groups remain readable without horizontal scrolling.
+- Configuration, display switches, and rule actions are grouped into separate vertical sections instead of one dense wrapping row.
+- Rule rows use a 34 px height with a flexible name column. Color is represented by a compact swatch button; display, statistics, and confirmation remain compact checkbox columns.
+- Long editable values truncate only when necessary and expose the full value through a tooltip.
+
 ## Geometry
 
 - Corner radius: 2-4 px
