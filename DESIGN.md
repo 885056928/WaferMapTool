@@ -29,6 +29,7 @@ The application uses a dense industrial-control aesthetic: neutral charcoal surf
 - Configuration, display switches, and rule actions are grouped into separate vertical sections instead of one dense wrapping row.
 - Rule rows use a 34 px height with a flexible name column. Color is represented by a compact swatch button; display, statistics, and confirmation remain compact checkbox columns.
 - Long editable values truncate only when necessary and expose the full value through a tooltip.
+- The complete drawer and tab-header strip use an opaque surface, preventing map grid or axis text from bleeding through transparent header gaps.
 
 ## Geometry
 

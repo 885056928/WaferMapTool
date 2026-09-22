@@ -107,6 +107,8 @@
 
             <Grid x:Name="SidePanelRegion"
                   Panel.ZIndex="3"
+                  Background="{StaticResource PanelBrush}"
+                  ClipToBounds="True"
                   Grid.ColumnSpan="2"
                   Width="540"
                   HorizontalAlignment="Right"
