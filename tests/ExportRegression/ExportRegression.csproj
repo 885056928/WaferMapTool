@@ -7,7 +7,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/WaferMap/WaferMap.csproj" />
-    <Compile Include="../../src/Main/Services/*.cs" Link="Services/%(Filename)%(Extension)" />
+    <ProjectReference Include="../../src/Main/Main.csproj" />
   </ItemGroup>
 </Project>
