@@ -1,0 +1,122 @@
+using System.ComponentModel;
+using Main.Infrastructure;
+using Main.Presentation;
+using Main.Services;
+using WaferMap.Abstractions;
+using WaferMap.Models;
+namespace Main.ViewModels;
+internal sealed partial class MainWindowViewModel : ObservableObject, IDisposable
+{
+    private readonly IWaferMapSession _session;
+    private readonly IUserDialogService _dialogs;
+    private readonly IWaferMapPresenter _map;
+    private readonly BackgroundExportOperation _exportOperation;
+    private readonly OperationState _state = new();
+    private bool _disposed;
+    public ConfigurationViewModel Configuration { get; }
+    public EditingViewModel Editing { get; }
+    public SearchViewModel Search { get; }
+    public StatisticsViewModel Statistics { get; }
+    public bool HasDocument => _session.CurrentDocument is not null;
+    // Confirmation is synchronous/modal; keep the editor enabled until its pending input is committed.
+    public bool IsInteractionEnabled => !_disposed && _state.Kind is OperationKind.Idle or OperationKind.Confirming;
+    public string OperationStatusText => _state.Kind switch
+    {
+        OperationKind.Loading => "正在打开，请稍候…",
+        OperationKind.Saving => "正在保存，请稍候…",
+        OperationKind.Exporting => "正在导出，请稍候…",
+        _ => !HasDocument ? "未打开文件" : _session.IsDirty ? "已修改，未保存" : "已保存"
+    };
+    public AsyncRelayCommand OpenCommand { get; }
+    public AsyncRelayCommand SaveCommand { get; }
+    public RelayCommand FitCommand { get; }
+    public RelayCommand RotateCommand { get; }
+    public RelayCommand ClearCommand { get; }
+    public MainWindowViewModel(IWaferMapSession session, IUserDialogService dialogs, IEditCommitter edits,
+        IWaferMapPresenter map, BackgroundExportOperation exportOperation)
+    {
+        _session = session; _dialogs = dialogs; _map = map; _exportOperation = exportOperation;
+        Configuration = new(session, _state, dialogs, edits);
+        Editing = new(session, _state, dialogs);
+        Search = new(session, _state, map);
+        Statistics = new(session);
+        OpenCommand = new(OpenDialogAsync, () => !_disposed && _state.IsIdle, e => ShowError("打开文件失败", e));
+        SaveCommand = new(SaveAsync, () => !_disposed && _state.IsIdle && _session.CanSave, e => ShowError("保存失败", e));
+        FitCommand = new(map.Fit, CanUseMap); RotateCommand = new(map.Rotate, CanUseMap);
+        ClearCommand = new(ClearSelectionAndSearch, () => !_disposed && _state.IsIdle);
+        _session.PropertyChanged += OnSessionChanged; _state.PropertyChanged += OnStateChanged;
+        Configuration.RulesApplied += OnRulesApplied;
+        Configuration.DisplayChanged += OnDisplayChanged;
+        Configuration.CategoryVisibilityChanged += OnCategoriesChanged;
+        Editing.DocumentEdited += OnDocumentEdited;
+        map.SelectionChanged += OnSelection; map.CellHovered += OnHover; map.ViewportChanged += OnViewport;
+        InitializeExportCommands();
+        if (session.CurrentDocument is not null) RefreshAfterLoad();
+        else { ApplyPresentation(); Statistics.UpdateViewport(map.CaptureViewState()); }
+    }
+    partial void InitializeExportCommands();
+    partial void RefreshExportCommands();
+    private bool CanUseMap() => !_disposed && _state.IsIdle && HasDocument;
+    private void ApplyPresentation()
+    {
+        _map.ApplyRules(_session.CurrentRules, _session.CategoryVisibility, _session.ActiveProfileName);
+        _map.ApplyDisplayOptions(_session.ActiveDisplayOptions);
+    }
+    private void RefreshAfterLoad()
+    {
+        _map.SetDocument(_session.CurrentDocument!, false);
+        Search.Reset(); _session.SetSelection(Array.Empty<int>()); _map.SetSelection(Array.Empty<int>());
+        Configuration.Refresh(); Editing.Refresh(); ApplyPresentation();
+        Statistics.SetSavedHeaderStatistics(false); RefreshState();
+    }
+    private void ClearSelectionAndSearch()
+    {
+        _session.SetSelection(Array.Empty<int>()); _map.SetSelection(Array.Empty<int>()); Search.Clear();
+        Editing.Refresh(); Statistics.Refresh();
+    }
+    private void OnRulesApplied(object? sender, bool changed)
+    {
+        if (changed) Statistics.SetSavedHeaderStatistics(false);
+        _map.ApplyRules(_session.CurrentRules, _session.CategoryVisibility, _session.ActiveProfileName);
+        Editing.Refresh(); Statistics.Refresh(); RefreshState();
+    }
+    private void OnDisplayChanged(object? sender, EventArgs e) => ApplyPresentation();
+    private void OnCategoriesChanged(object? sender, EventArgs e)
+    {
+        _map.ApplyRules(_session.CurrentRules, _session.CategoryVisibility, _session.ActiveProfileName);
+        Statistics.Refresh();
+    }
+    private void OnDocumentEdited(object? sender, EventArgs e)
+    {
+        _map.SetDocument(_session.CurrentDocument!, true);
+        _map.ApplyRules(_session.CurrentRules, _session.CategoryVisibility, _session.ActiveProfileName);
+        Configuration.Refresh(); Statistics.SetSavedHeaderStatistics(false); RefreshState();
+    }
+    private void OnSelection(object? sender, IReadOnlyList<int> indices)
+    {
+        if (!_state.IsIdle) return;
+        _session.SetSelection(indices); _map.SetSelection(indices); Editing.Refresh(); Statistics.Refresh();
+    }
+    private void OnHover(object? sender, CellHoverInfo info) => Statistics.UpdateHover(info);
+    private void OnViewport(object? sender, MapViewState view) => Statistics.UpdateViewport(view);
+    private void OnSessionChanged(object? sender, PropertyChangedEventArgs e) { Statistics.Refresh(); RefreshState(); }
+    private void OnStateChanged(object? sender, PropertyChangedEventArgs e) => RefreshState();
+    private void RefreshState()
+    {
+        RaisePropertyChanged(nameof(HasDocument)); RaisePropertyChanged(nameof(IsInteractionEnabled)); RaisePropertyChanged(nameof(OperationStatusText));
+        OpenCommand.NotifyCanExecuteChanged(); SaveCommand.NotifyCanExecuteChanged(); FitCommand.NotifyCanExecuteChanged();
+        RotateCommand.NotifyCanExecuteChanged(); ClearCommand.NotifyCanExecuteChanged(); RefreshExportCommands();
+    }
+    private void ShowError(string title, Exception error) => _dialogs.ShowError(title, error.Message);
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _session.PropertyChanged -= OnSessionChanged; _state.PropertyChanged -= OnStateChanged;
+        Configuration.RulesApplied -= OnRulesApplied; Configuration.DisplayChanged -= OnDisplayChanged;
+        Configuration.CategoryVisibilityChanged -= OnCategoriesChanged; Editing.DocumentEdited -= OnDocumentEdited;
+        _map.SelectionChanged -= OnSelection; _map.CellHovered -= OnHover; _map.ViewportChanged -= OnViewport;
+        Configuration.Dispose(); Editing.Dispose(); Search.Dispose();
+        RefreshState();
+    }
+}
