@@ -8,6 +8,7 @@ internal sealed class BinColorDialogViewModel : ObservableObject
         "#E53935", "#FB8C00", "#8E24AA", "#3949AB", "#00ACC1", "#7CB342", "#FDD835",
         "#D81B60", "#6D4C41", "#546E7A", "#5E35B1", "#00897B", "#C62828", "#EF6C00",
         "#AD1457", "#55B96A", "#6B7280", "#00BCD4", "#FF9800", "#9C27B0" };
+    public IReadOnlyList<string> Colors => Palette;
     private string _colorText;
     public string ColorText { get => _colorText; set { if (SetProperty(ref _colorText, value)) RaisePropertyChanged(nameof(PreviewColorHex)); } }
     public string PreviewColorHex => SKColor.TryParse(ColorText.Trim(), out var color) ? Normalize(color) : "#00000000";

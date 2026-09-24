@@ -1,109 +1,117 @@
+using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using Main.Presentation;
 using Main.Services;
+using Main.ViewModels;
 using WaferMap.Abstractions;
-using WaferMap.Models;
 using WaferMap.ViewModels;
-
 namespace Main;
-
 public partial class MainWindow : Window
 {
-    private sealed record BinChoice(string Symbol, string DisplayText);
-
-    private readonly IWaferMapSession _session = new WaferMapSession();
-    private IReadOnlyList<BinRuleViewModel> _subscribedRuleRows = Array.Empty<BinRuleViewModel>();
-    private IReadOnlyList<int> _searchMatches = Array.Empty<int>();
-    private int _currentSearchMatchIndex = -1;
-    private bool _isRebindingRules;
-    private bool _isApplyingDisplayOptions = true;
-    private bool _isSwitchingProfile;
+    private readonly MainWindowViewModel _viewModel;
+    private readonly WaferMapPresenter _presenter;
     private readonly DispatcherTimer _sidePanelHideTimer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private Window? _hostWindow;
     private bool _allowClose;
-    private bool _isSaving;
-    private bool _isLoading;
-    private bool _isPromptingLoad;
-    private bool _useRecalculatedHeaderStatistics;
-    private readonly BackgroundExportOperation _exportOperation = new();
-
-    private bool IsBusy => _isSaving || _isLoading || _exportOperation.IsRunning;
-
-    public MainWindow()
+    private bool _closingPending;
+    internal MainWindow(IWaferMapSession session, IUserDialogService dialogs)
     {
-        _isApplyingDisplayOptions = true;
         InitializeComponent();
-        _exportOperation.StateChanged += OnExportStateChanged;
-        _sidePanelHideTimer.Tick += OnSidePanelHideTimerTick;
-        Unloaded += OnSidePanelUnloaded;
-
-        ((DataGridComboBoxColumn)RulesGrid.Columns[1]).ItemsSource = Enum.GetValues<BinCategory>();
-        RulesGrid.ItemsSource = _session.RuleRows;
-        LegendList.ItemsSource = _session.LegendItems;
-        SubscribeToRuleRows(_session.RuleRows);
-
-        RefreshBinEditChoices();
-
+        _presenter = new(MapControl);
+        _viewModel = new(session, dialogs, new WpfEditCommitter(RulesGrid), _presenter, new());
+        DataContext = _viewModel;
         MapControl.Cursor = Cursors.SizeAll;
-        MapControl.ViewportChanged += OnMapViewportChanged;
-        MapControl.CellHovered += OnMapCellHovered;
-        MapControl.SelectionChanged += OnMapSelectionChanged;
-        MapControl.CategoryVisibility = _session.CategoryVisibility;
-        MapControl.ActiveProfileName = _session.ActiveProfileName;
-
-        BindProfileControls();
-        ApplyActiveDisplayOptions();
-        ApplyCategoryVisibilityControls();
-        _isApplyingDisplayOptions = false;
-
-        UpdateSummary();
-        UpdateViewportStatus();
-        UpdateSelectionStatisticsText();
-        UpdateSearchNavigationState();
-        UpdateSaveState();
+        _sidePanelHideTimer.Tick += OnSidePanelHideTimerTick;
+        Closing += OnClosing;
+        Closed += OnClosed;
     }
-
+    public Task LoadFileAsync(string path) => _viewModel.OpenFileAsync(path);
+    private async void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_allowClose) return;
+        e.Cancel = true;
+        if (_closingPending) return;
+        _closingPending = true;
+        try
+        {
+            if (await _viewModel.RequestCloseAsync())
+            {
+                _allowClose = true;
+                _ = Dispatcher.BeginInvoke(new Action(Close));
+            }
+        }
+        finally { _closingPending = false; }
+    }
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        _sidePanelHideTimer.Stop();
+        _sidePanelHideTimer.Tick -= OnSidePanelHideTimerTick;
+        Closing -= OnClosing;
+        Closed -= OnClosed;
+        _viewModel.Dispose();
+        _presenter.Dispose();
+    }
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!_viewModel.IsInteractionEnabled) { e.Handled = true; return; }
+        ICommand? command = null;
+        if (e.Key == Key.O && (Keyboard.Modifiers & ModifierKeys.Control) != 0) command = _viewModel.OpenCommand;
+        else if (e.Key == Key.R && (Keyboard.Modifiers & ModifierKeys.Control) != 0) command = _viewModel.FitCommand;
+        else if (e.Key == Key.Escape) command = _viewModel.ClearCommand;
+        else if (Keyboard.FocusedElement is not TextBox && Keyboard.Modifiers == ModifierKeys.None)
+            command = e.Key switch { Key.F => _viewModel.FitCommand, Key.R => _viewModel.RotateCommand, _ => null };
+        if (command is null) return;
+        if (command.CanExecute(null)) command.Execute(null);
+        e.Handled = true;
+    }
+    private async void OnDrop(object sender, DragEventArgs e)
+    {
+        if (TryGetFirstTextFile(e.Data, out var path)) { e.Handled = true; await LoadFileAsync(path); }
+    }
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = _viewModel.OpenCommand.CanExecute(null) && TryGetFirstTextFile(e.Data, out _)
+            ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+    private static bool TryGetFirstTextFile(IDataObject data, out string path)
+    {
+        path = data.GetData(DataFormats.FileDrop) is string[] files
+            ? files.FirstOrDefault(file => string.Equals(Path.GetExtension(file), ".txt", StringComparison.OrdinalIgnoreCase)) ?? ""
+            : "";
+        return path.Length > 0;
+    }
+    private void OnLegendPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (GetLegendItemAtMouse(e) is { } item) _viewModel.Configuration.ToggleVisibilityCommand.Execute(item.Symbol);
+    }
+    private void OnLegendMouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (GetLegendItemAtMouse(e) is { } item) _viewModel.Search.ToggleHighlightCommand.Execute(item.Symbol);
+    }
+    private LegendItemViewModel? GetLegendItemAtMouse(MouseButtonEventArgs e)
+        => e.OriginalSource is DependencyObject source &&
+           ItemsControl.ContainerFromElement(LegendList, source) is ListBoxItem { DataContext: LegendItemViewModel item }
+            ? item : null;
     private void OnSidePanelToggleClick(object sender, RoutedEventArgs e)
     {
-        if (SidePanelToggleButton.IsChecked == true)
-        {
-            OpenSidePanel();
-        }
-        else
-        {
-            CloseSidePanel();
-        }
+        if (SidePanelToggleButton.IsChecked == true) OpenSidePanel(); else CloseSidePanel();
     }
-
-    private void OnSidePanelCloseClick(object sender, RoutedEventArgs e)
-        => CloseSidePanel();
-
-    private void OnSidePanelMouseEnter(object sender, MouseEventArgs e)
-        => _sidePanelHideTimer.Stop();
-
+    private void OnSidePanelCloseClick(object sender, RoutedEventArgs e) => CloseSidePanel();
+    private void OnSidePanelMouseEnter(object sender, MouseEventArgs e) => _sidePanelHideTimer.Stop();
     private void OnSidePanelMouseLeave(object sender, MouseEventArgs e)
     {
         _sidePanelHideTimer.Stop();
-        if (SidePanelRegion.Visibility == Visibility.Visible)
-        {
-            _sidePanelHideTimer.Start();
-        }
+        if (SidePanelRegion.Visibility == Visibility.Visible) _sidePanelHideTimer.Start();
     }
-
     private void OnSidePanelHideTimerTick(object? sender, EventArgs e)
     {
         _sidePanelHideTimer.Stop();
-        if (!SidePanelRegion.IsMouseOver)
-        {
-            CloseSidePanel();
-        }
+        if (!SidePanelRegion.IsMouseOver) CloseSidePanel();
     }
-
-    private void OnSidePanelUnloaded(object sender, RoutedEventArgs e)
-        => _sidePanelHideTimer.Stop();
-
     private void OpenSidePanel()
     {
         _sidePanelHideTimer.Stop();
@@ -111,7 +119,6 @@ public partial class MainWindow : Window
         SidePanelRegion.Visibility = Visibility.Visible;
         SidePanelToggleButton.Visibility = Visibility.Collapsed;
     }
-
     private void CloseSidePanel()
     {
         _sidePanelHideTimer.Stop();

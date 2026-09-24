@@ -39,8 +39,8 @@
                 <RadioButton x:Name="FullMapRadio"
                              Foreground="{StaticResource TextBrush}"
                              Content="完整地图"
-                             IsChecked="True" />
-                <RadioButton x:Name="CurrentViewRadio"
+                             IsChecked="{Binding IsFullMap}" />
+                <RadioButton x:Name="CurrentViewRadio" IsChecked="{Binding IsCurrentView}"
                              Margin="0,8,0,0"
                              Foreground="{StaticResource TextBrush}"
                              Content="当前视图" />
@@ -56,14 +56,14 @@
                      Background="{StaticResource CanvasBrush}"
                      BorderBrush="{StaticResource BorderBrush}"
                      Foreground="{StaticResource TextBrush}"
-                     Text="2" />
+                     Text="{Binding ScaleText, UpdateSourceTrigger=PropertyChanged}" />
         </StackPanel>
 
         <StackPanel Grid.Row="3" Margin="0,14,0,0">
-            <CheckBox x:Name="StatisticsCheckBox"
+            <CheckBox x:Name="StatisticsCheckBox" IsChecked="{Binding IncludeStatistics}"
                       Foreground="{StaticResource TextBrush}"
                       Content="包含统计信息" />
-            <CheckBox x:Name="LegendCheckBox"
+            <CheckBox x:Name="LegendCheckBox" IsChecked="{Binding IncludeLegend}"
                       Margin="0,8,0,0"
                       Foreground="{StaticResource TextBrush}"
                       Content="包含图例" />
@@ -73,8 +73,8 @@
                     Margin="0,16,0,0"
                     HorizontalAlignment="Right"
                     Orientation="Horizontal">
-            <Button Width="88" Margin="0,0,8,0" Click="OnCancelClick" Content="取消" />
-            <Button Width="88" Click="OnOkClick" Content="确定" />
+            <Button Width="88" Margin="0,0,8,0" Command="{Binding CancelCommand}" Content="取消" />
+            <Button Width="88" Command="{Binding ConfirmCommand}" Content="确定" />
         </StackPanel>
     </Grid>
 </Window>

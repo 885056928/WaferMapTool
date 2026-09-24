@@ -9,6 +9,8 @@ internal static class Program
     private static int Main(string[] args)
     {
         var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        application.Resources.MergedDictionaries.Add(new ResourceDictionary
+        { Source = new Uri("/Main;component/Themes/IndustrialTheme.xaml", UriKind.Relative) });
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         var failures = 0;
         var count = 0;

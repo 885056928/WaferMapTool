@@ -1,6 +1,6 @@
 <Window x:Class="Main.Views.BinColorDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:presentation="clr-namespace:Main.Presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="选择 Bin 颜色"
         Width="460"
         Height="430"
@@ -11,7 +11,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/Main;component/Themes/IndustrialTheme.xaml" />
-            </ResourceDictionary.MergedDictionaries>
+            </ResourceDictionary.MergedDictionaries><presentation:ColorBrushConverter x:Key="ColorBrushConverter" />
         </ResourceDictionary>
     </Window.Resources>
     <Grid Margin="18" Background="{StaticResource SurfaceBrush}">
@@ -29,7 +29,7 @@
 
         <StackPanel Grid.Row="1" Margin="0,14,0,0">
             <Border Height="58"
-                    Background="{Binding PreviewBrush, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                    Background="{Binding PreviewColorHex, Converter={StaticResource ColorBrushConverter}}"
                     BorderBrush="{StaticResource BorderBrush}"
                     BorderThickness="1"
                     CornerRadius="4" />
@@ -40,7 +40,7 @@
                      BorderBrush="{StaticResource BorderBrush}"
                      Foreground="{StaticResource TextBrush}"
                      FontFamily="{StaticResource DataFont}"
-                     TextChanged="OnColorTextChanged" />
+                     Text="{Binding ColorText, UpdateSourceTrigger=PropertyChanged}" />
             <TextBlock Margin="0,6,0,0"
                        Foreground="{StaticResource MutedTextBrush}"
                        Text="输入 #RRGGBB 或 #AARRGGBB，例如 #E53935。" />
@@ -48,7 +48,7 @@
 
         <ItemsControl Grid.Row="2"
                       Margin="0,16,0,0"
-                      ItemsSource="{Binding Palette}">
+                      ItemsSource="{Binding Colors}">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                     <UniformGrid Columns="5" />
@@ -64,7 +64,7 @@
                             BorderThickness="1"
                             Tag="{Binding}"
                             ToolTip="{Binding}"
-                            Click="OnPaletteClick" />
+                            Command="{Binding DataContext.SelectPaletteCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" CommandParameter="{Binding}" />
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -73,8 +73,8 @@
                     Margin="0,16,0,0"
                     HorizontalAlignment="Right"
                     Orientation="Horizontal">
-            <Button Width="88" Margin="0,0,8,0" Click="OnCancelClick" Content="取消" />
-            <Button Width="88" Click="OnOkClick" Content="确定" />
+            <Button Width="88" Margin="0,0,8,0" Command="{Binding CancelCommand}" Content="取消" />
+            <Button Width="88" Command="{Binding ConfirmCommand}" Content="确定" />
         </StackPanel>
     </Grid>
 </Window>

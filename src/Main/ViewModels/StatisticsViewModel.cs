@@ -29,7 +29,7 @@ internal sealed class StatisticsViewModel : ObservableObject
     public string WarningStatus { get => _WarningStatus; private set => SetProperty(ref _WarningStatus, value); }
     private string _ViewportStatus = string.Empty;
     public string ViewportStatus { get => _ViewportStatus; private set => SetProperty(ref _ViewportStatus, value); }
-    private string _CursorStatus = string.Empty;
+    private string _CursorStatus = "X: -  Y: -  Bin: -";
     public string CursorStatus { get => _CursorStatus; private set => SetProperty(ref _CursorStatus, value); }
     private string _SelectionStatus = string.Empty;
     public string SelectionStatus { get => _SelectionStatus; private set => SetProperty(ref _SelectionStatus, value); }
