@@ -2,8 +2,13 @@ using WaferMap.Models;
 
 namespace WaferMap.ViewModels;
 
+/// <summary>
+/// 单条 Bin 规则的可编辑投影：属性变化同时通知绑定和规则应用流程。
+/// </summary>
 public sealed class BinRuleViewModel : ObservableObject
 {
+    #region 规则字段
+
     private BinCategory _category;
     private string _displayName;
     private string _colorHex;
@@ -11,6 +16,10 @@ public sealed class BinRuleViewModel : ObservableObject
     private bool _includeInStatistics;
     private bool _excludeFromYield;
     private bool _isConfirmed;
+
+    #endregion
+
+    #region 从规则初始化
 
     public BinRuleViewModel(BinRule rule)
     {
@@ -25,6 +34,10 @@ public sealed class BinRuleViewModel : ObservableObject
         _excludeFromYield = rule.ExcludeFromYield;
         _isConfirmed = rule.IsConfirmed;
     }
+
+    #endregion
+
+    #region 规则绑定属性
 
     public string Symbol { get; }
 
@@ -79,7 +92,15 @@ public sealed class BinRuleViewModel : ObservableObject
 
     public string StatusText => IsConfirmed ? "已确认" : "待确认";
 
+    #endregion
+
+    #region 变更通知
+
     public event EventHandler? Changed;
+
+    #endregion
+
+    #region 转换为领域规则
 
     public BinRule ToRule() => new()
     {
@@ -92,4 +113,6 @@ public sealed class BinRuleViewModel : ObservableObject
         ExcludeFromYield = ExcludeFromYield,
         IsConfirmed = IsConfirmed
     };
+
+    #endregion
 }

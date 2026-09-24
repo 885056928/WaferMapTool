@@ -1,19 +1,20 @@
-<Window x:Class="Main.MainWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:presentation="clr-namespace:Main.Presentation" xmlns:controls="clr-namespace:WaferMap.Controls;assembly=WaferMap"
-        Title="WaferMapTool"
-        Width="1440"
-        Height="900"
-        MinWidth="1050"
-        MinHeight="720"
-        WindowStartupLocation="CenterScreen"
-        AllowDrop="True"
-        DragOver="OnDragOver"
-        Drop="OnDrop"
-        PreviewKeyDown="OnPreviewKeyDown"
-
-        SnapsToDevicePixels="True">
+<Window
+    x:Class="Main.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:WaferMap.Controls;assembly=WaferMap"
+    xmlns:presentation="clr-namespace:Main.Presentation"
+    Title="WaferMapTool"
+    Width="1440"
+    Height="900"
+    MinWidth="1050"
+    MinHeight="720"
+    AllowDrop="True"
+    DragOver="OnDragOver"
+    Drop="OnDrop"
+    PreviewKeyDown="OnPreviewKeyDown"
+    SnapsToDevicePixels="True"
+    WindowStartupLocation="CenterScreen">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -35,30 +36,40 @@
                 <Separator />
                 <Button Command="{Binding FitCommand}" Content="适应窗口" />
                 <Button Command="{Binding RotateCommand}" Content="旋转 90°" />
-                <Button x:Name="SaveMapButton"
-                        Command="{Binding SaveCommand}"
-                        Content="保存地图"
-                         />
+                <Button
+                    x:Name="SaveMapButton"
+                    Command="{Binding SaveCommand}"
+                    Content="保存地图" />
                 <Separator />
-                <TextBox x:Name="SearchBox" IsEnabled="{Binding HasDocument}" Text="{Binding Search.SearchText, UpdateSourceTrigger=PropertyChanged}"
-                         Width="150"
-
-                         ToolTip="搜索 Bin 符号、显示名称或坐标（X,Y）" />
-                <Button x:Name="SearchButton"
-                        Command="{Binding Search.SearchCommand}"
-                        Content="搜索"
-                         />
-                <Button x:Name="PreviousMatchButton"
-                        Command="{Binding Search.PreviousCommand}"
-                        Content="上一个"
-                         />
-                <Button x:Name="NextMatchButton"
-                        Command="{Binding Search.NextCommand}"
-                        Content="下一个"
-                         />
+                <TextBox
+                    x:Name="SearchBox"
+                    Width="150"
+                    IsEnabled="{Binding HasDocument}"
+                    Text="{Binding Search.SearchText, UpdateSourceTrigger=PropertyChanged}"
+                    ToolTip="搜索 Bin 符号、显示名称或坐标（X,Y）" />
+                <Button
+                    x:Name="SearchButton"
+                    Command="{Binding Search.SearchCommand}"
+                    Content="搜索" />
+                <Button
+                    x:Name="PreviousMatchButton"
+                    Command="{Binding Search.PreviousCommand}"
+                    Content="上一个" />
+                <Button
+                    x:Name="NextMatchButton"
+                    Command="{Binding Search.NextCommand}"
+                    Content="下一个" />
                 <Separator />
-                <Button x:Name="ExportPngButton" Command="{Binding ExportPngCommand}" Content="导出 PNG"  ToolTip="导出当前视图或完整地图" />
-                <Button x:Name="ExportCsvButton" Command="{Binding ExportCsvCommand}" Content="导出 CSV"  ToolTip="导出包含当前显示坐标和规则状态的 CSV" />
+                <Button
+                    x:Name="ExportPngButton"
+                    Command="{Binding ExportPngCommand}"
+                    Content="导出 PNG"
+                    ToolTip="导出当前视图或完整地图" />
+                <Button
+                    x:Name="ExportCsvButton"
+                    Command="{Binding ExportCsvCommand}"
+                    Content="导出 CSV"
+                    ToolTip="导出包含当前显示坐标和规则状态的 CSV" />
             </ToolBar>
         </ToolBarTray>
 
@@ -68,363 +79,521 @@
                 <ColumnDefinition Width="512" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.ColumnSpan="2"
-                    Margin="8"
-                    Background="{StaticResource CanvasBrush}"
-                    BorderBrush="{StaticResource LineBrush}"
-                    BorderThickness="1">
+            <Border
+                Grid.ColumnSpan="2"
+                Margin="8"
+                Background="{StaticResource CanvasBrush}"
+                BorderBrush="{StaticResource LineBrush}"
+                BorderThickness="1">
                 <Grid>
                     <controls:WaferMapControl x:Name="MapControl" />
-                    <TextBlock x:Name="EmptyStateText"
-                               Margin="28"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               Foreground="{StaticResource MutedTextBrush}"
-                               FontSize="18"
-                               IsHitTestVisible="False"
-                               Text="拖入 .txt WaferMap 文件，或点击“打开”开始。"
-                               TextAlignment="Center"
-                               TextWrapping="Wrap"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding HasDocument}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                    <TextBlock
+                        x:Name="EmptyStateText"
+                        Margin="28"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        FontSize="18"
+                        Foreground="{StaticResource MutedTextBrush}"
+                        IsHitTestVisible="False"
+                        Text="拖入 .txt WaferMap 文件，或点击“打开”开始。"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasDocument}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </Grid>
             </Border>
 
-            <ToggleButton x:Name="SidePanelToggleButton"
-                          Grid.ColumnSpan="2"
-                          Panel.ZIndex="2"
-                          Width="30"
-                          Height="118"
-                          Padding="0"
-                          HorizontalAlignment="Right"
-                          VerticalAlignment="Center"
-                          Click="OnSidePanelToggleClick"
-                          FontWeight="SemiBold"
-                          ToolTip="打开右侧信息面板">
+            <ToggleButton
+                x:Name="SidePanelToggleButton"
+                Grid.ColumnSpan="2"
+                Width="30"
+                Height="118"
+                Padding="0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Panel.ZIndex="2"
+                Click="OnSidePanelToggleClick"
+                FontWeight="SemiBold"
+                ToolTip="打开右侧信息面板">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                     <TextBlock HorizontalAlignment="Center" Text="设" />
                     <TextBlock HorizontalAlignment="Center" Text="置" />
                 </StackPanel>
             </ToggleButton>
 
-            <Grid x:Name="SidePanelRegion"
-                  Panel.ZIndex="3"
-                  Background="{StaticResource PanelBrush}"
-                  ClipToBounds="True"
-                  Grid.ColumnSpan="2"
-                  Width="540"
-                  HorizontalAlignment="Right"
-                  Visibility="Collapsed"
-                  MouseEnter="OnSidePanelMouseEnter"
-                  MouseLeave="OnSidePanelMouseLeave">
+            <Grid
+                x:Name="SidePanelRegion"
+                Grid.ColumnSpan="2"
+                Width="540"
+                HorizontalAlignment="Right"
+                Panel.ZIndex="3"
+                Background="{StaticResource PanelBrush}"
+                ClipToBounds="True"
+                MouseEnter="OnSidePanelMouseEnter"
+                MouseLeave="OnSidePanelMouseLeave"
+                Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="28" />
                     <ColumnDefinition Width="512" />
                 </Grid.ColumnDefinitions>
 
-                <Button x:Name="SidePanelCloseButton"
-                        Grid.Column="0"
-                        Width="28"
-                        Margin="0,8,0,8"
-                        VerticalAlignment="Stretch"
-                        Click="OnSidePanelCloseClick"
-                        Content="›"
-                        FontSize="18"
-                        FontWeight="SemiBold"
-                        ToolTip="收起右侧信息面板" />
+                <Button
+                    x:Name="SidePanelCloseButton"
+                    Grid.Column="0"
+                    Width="28"
+                    Margin="0,8,0,8"
+                    VerticalAlignment="Stretch"
+                    Click="OnSidePanelCloseClick"
+                    Content="›"
+                    FontSize="18"
+                    FontWeight="SemiBold"
+                    ToolTip="收起右侧信息面板" />
 
-                <TabControl x:Name="DetailsTabControl"
-                            Grid.Column="1"
-                            Margin="0,8,8,8"
-                        Background="{StaticResource PanelBrush}"
-                        BorderBrush="{StaticResource LineBrush}"
-                        BorderThickness="1"
-                        Foreground="{StaticResource TextBrush}">
-                <TabItem Header="概览" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="14">
-                            <TextBlock Foreground="{StaticResource TextBrush}"
-                                       FontSize="16"
-                                       FontWeight="SemiBold"
-                                       Text="文件概览" />
-                            <TextBlock x:Name="FileSummaryText" Text="{Binding Statistics.FileSummary}"
-                                       Margin="0,8,0,0"
-                                       Foreground="{StaticResource TextBrush}"
-                                       TextWrapping="Wrap" />
-                            <Border Margin="0,14,0,0"
+                <TabControl
+                    x:Name="DetailsTabControl"
+                    Grid.Column="1"
+                    Margin="0,8,8,8"
+                    Background="{StaticResource PanelBrush}"
+                    BorderBrush="{StaticResource LineBrush}"
+                    BorderThickness="1"
+                    Foreground="{StaticResource TextBrush}">
+                    <TabItem
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch"
+                        Header="概览">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="14">
+                                <TextBlock
+                                    FontSize="16"
+                                    FontWeight="SemiBold"
+                                    Foreground="{StaticResource TextBrush}"
+                                    Text="文件概览" />
+                                <TextBlock
+                                    x:Name="FileSummaryText"
+                                    Margin="0,8,0,0"
+                                    Foreground="{StaticResource TextBrush}"
+                                    Text="{Binding Statistics.FileSummary}"
+                                    TextWrapping="Wrap" />
+                                <Border
+                                    Margin="0,14,0,0"
                                     Padding="10"
                                     Background="{StaticResource PanelAltBrush}"
                                     BorderBrush="{StaticResource LineBrush}"
                                     BorderThickness="1">
-                                <StackPanel>
-                                    <TextBlock Foreground="{StaticResource MutedTextBrush}"
-                                               FontSize="12"
-                                               Text="文件头统计" />
-                                    <TextBlock x:Name="HeaderStatisticsText" Text="{Binding Statistics.HeaderStatistics}"
-                                               Margin="0,5,0,0"
-                                               Foreground="{StaticResource TextBrush}"
-                                               TextWrapping="Wrap" />
-                                    <TextBlock Margin="0,12,0,0"
-                                               Foreground="{StaticResource MutedTextBrush}"
-                                               FontSize="12"
-                                               Text="矩阵重算统计" />
-                                    <TextBlock x:Name="ActualStatisticsText" Text="{Binding Statistics.ActualStatistics}"
-                                               Margin="0,5,0,0"
-                                               Foreground="{StaticResource TextBrush}"
-                                               TextWrapping="Wrap" />
-                                    <TextBlock Margin="0,12,0,0"
-                                               Foreground="{StaticResource MutedTextBrush}"
-                                               FontSize="12"
-                                               Text="当前筛选统计" />
-                                    <TextBlock x:Name="FilteredStatisticsText" Text="{Binding Statistics.FilteredStatistics}"
-                                               Margin="0,5,0,0"
-                                               Foreground="{StaticResource TextBrush}"
-                                               TextWrapping="Wrap" />
-                                </StackPanel>
-                            </Border>
-                            <TextBlock x:Name="WarningText" Text="{Binding Statistics.WarningText}"
-                                       Margin="0,12,0,0"
-                                       Foreground="{StaticResource AccentBrush}"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
-                    </ScrollViewer>
-                </TabItem>
+                                    <StackPanel>
+                                        <TextBlock
+                                            FontSize="12"
+                                            Foreground="{StaticResource MutedTextBrush}"
+                                            Text="文件头统计" />
+                                        <TextBlock
+                                            x:Name="HeaderStatisticsText"
+                                            Margin="0,5,0,0"
+                                            Foreground="{StaticResource TextBrush}"
+                                            Text="{Binding Statistics.HeaderStatistics}"
+                                            TextWrapping="Wrap" />
+                                        <TextBlock
+                                            Margin="0,12,0,0"
+                                            FontSize="12"
+                                            Foreground="{StaticResource MutedTextBrush}"
+                                            Text="矩阵重算统计" />
+                                        <TextBlock
+                                            x:Name="ActualStatisticsText"
+                                            Margin="0,5,0,0"
+                                            Foreground="{StaticResource TextBrush}"
+                                            Text="{Binding Statistics.ActualStatistics}"
+                                            TextWrapping="Wrap" />
+                                        <TextBlock
+                                            Margin="0,12,0,0"
+                                            FontSize="12"
+                                            Foreground="{StaticResource MutedTextBrush}"
+                                            Text="当前筛选统计" />
+                                        <TextBlock
+                                            x:Name="FilteredStatisticsText"
+                                            Margin="0,5,0,0"
+                                            Foreground="{StaticResource TextBrush}"
+                                            Text="{Binding Statistics.FilteredStatistics}"
+                                            TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock
+                                    x:Name="WarningText"
+                                    Margin="0,12,0,0"
+                                    Foreground="{StaticResource AccentBrush}"
+                                    Text="{Binding Statistics.WarningText}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
 
-                                <TabItem Header="符号规则" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                    <DockPanel Margin="10">
-                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                            <TextBlock Foreground="{StaticResource MutedTextBrush}"
-                                       FontSize="12"
-                                       FontWeight="SemiBold"
-                                       Text="配置方案" />
-                            <Grid Margin="0,6,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <ComboBox x:Name="ProfileSelector" ItemsSource="{Binding Configuration.ProfileNames}" SelectedItem="{Binding Configuration.SelectedProfileName, Mode=TwoWay}"
-                                          MinWidth="180"
-                                          Margin="0,0,8,0" />
-                                <TextBox x:Name="ProfileNameBox" Text="{Binding Configuration.ProfileName, UpdateSourceTrigger=PropertyChanged}"
-                                         Grid.Column="1"
-                                         MinWidth="160"
-                                         ToolTip="输入新建或重命名后的配置方案名称" />
-                            </Grid>
-                            <UniformGrid Columns="3" Margin="0,8,0,0">
-                                <Button Margin="0,0,6,0" Command="{Binding Configuration.NewProfileCommand}" Content="新建" />
-                                <Button Margin="0,0,6,0" Command="{Binding Configuration.RenameProfileCommand}" Content="重命名" />
-                                <Button Command="{Binding Configuration.DeleteProfileCommand}" Content="删除" />
+                    <TabItem
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch"
+                        Header="符号规则">
+                        <DockPanel Margin="10">
+                            <StackPanel Margin="0,0,0,10" DockPanel.Dock="Top">
+                                <TextBlock
+                                    FontSize="12"
+                                    FontWeight="SemiBold"
+                                    Foreground="{StaticResource MutedTextBrush}"
+                                    Text="配置方案" />
+                                <Grid Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox
+                                        x:Name="ProfileSelector"
+                                        MinWidth="180"
+                                        Margin="0,0,8,0"
+                                        ItemsSource="{Binding Configuration.ProfileNames}"
+                                        SelectedItem="{Binding Configuration.SelectedProfileName, Mode=TwoWay}" />
+                                    <TextBox
+                                        x:Name="ProfileNameBox"
+                                        Grid.Column="1"
+                                        MinWidth="160"
+                                        Text="{Binding Configuration.ProfileName, UpdateSourceTrigger=PropertyChanged}"
+                                        ToolTip="输入新建或重命名后的配置方案名称" />
+                                </Grid>
+                                <UniformGrid Margin="0,8,0,0" Columns="3">
+                                    <Button
+                                        Margin="0,0,6,0"
+                                        Command="{Binding Configuration.NewProfileCommand}"
+                                        Content="新建" />
+                                    <Button
+                                        Margin="0,0,6,0"
+                                        Command="{Binding Configuration.RenameProfileCommand}"
+                                        Content="重命名" />
+                                    <Button Command="{Binding Configuration.DeleteProfileCommand}" Content="删除" />
+                                </UniformGrid>
+
+                                <TextBlock
+                                    Margin="0,14,0,0"
+                                    FontSize="12"
+                                    FontWeight="SemiBold"
+                                    Foreground="{StaticResource MutedTextBrush}"
+                                    Text="显示选项" />
+                                <UniformGrid Margin="0,6,0,0" Columns="2">
+                                    <CheckBox
+                                        x:Name="ShowGridCheckBox"
+                                        Margin="0,0,12,4"
+                                        VerticalAlignment="Center"
+                                        Content="显示网格"
+                                        IsChecked="{Binding Configuration.ShowGrid}" />
+                                    <CheckBox
+                                        x:Name="ShowCoordinatesCheckBox"
+                                        Margin="0,0,12,4"
+                                        VerticalAlignment="Center"
+                                        Content="显示坐标"
+                                        IsChecked="{Binding Configuration.ShowCoordinates}" />
+                                    <CheckBox
+                                        x:Name="ShowFlatCheckBox"
+                                        Margin="0,0,12,0"
+                                        VerticalAlignment="Center"
+                                        Content="显示 Flat"
+                                        IsChecked="{Binding Configuration.ShowFlat}" />
+                                    <CheckBox
+                                        x:Name="ShowNoDieCellsCheckBox"
+                                        Margin="0,0,12,0"
+                                        VerticalAlignment="Center"
+                                        Content="显示无芯片"
+                                        IsChecked="{Binding Configuration.ShowNoDieCells}" />
+                                </UniformGrid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="70" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock VerticalAlignment="Center" Text="格间隙" />
+                                    <TextBox
+                                        x:Name="CellGapBox"
+                                        Grid.Column="1"
+                                        Margin="6,0,16,0"
+                                        Text="{Binding Configuration.CellGapText, UpdateSourceTrigger=PropertyChanged}" />
+                                    <CheckBox
+                                        x:Name="InvertXCheckBox"
+                                        Grid.Column="2"
+                                        Margin="0,0,12,0"
+                                        VerticalAlignment="Center"
+                                        Content="反转 X"
+                                        IsChecked="{Binding Configuration.InvertX}" />
+                                    <CheckBox
+                                        x:Name="InvertYCheckBox"
+                                        Grid.Column="3"
+                                        VerticalAlignment="Center"
+                                        Content="反转 Y"
+                                        IsChecked="{Binding Configuration.InvertY}" />
+                                </Grid>
+                            </StackPanel>
+
+                            <UniformGrid
+                                Margin="0,10,0,0"
+                                Columns="4"
+                                DockPanel.Dock="Bottom">
+                                <Button
+                                    Margin="0,0,6,0"
+                                    Command="{Binding Configuration.SaveProfileCommand}"
+                                    Content="保存" />
+                                <Button
+                                    Margin="0,0,6,0"
+                                    Command="{Binding Configuration.ImportProfileCommand}"
+                                    Content="导入" />
+                                <Button
+                                    Margin="0,0,6,0"
+                                    Command="{Binding Configuration.ExportProfileCommand}"
+                                    Content="导出" />
+                                <Button Command="{Binding Configuration.ResetRulesCommand}" Content="恢复默认" />
                             </UniformGrid>
 
-                            <TextBlock Margin="0,14,0,0"
-                                       Foreground="{StaticResource MutedTextBrush}"
-                                       FontSize="12"
-                                       FontWeight="SemiBold"
-                                       Text="显示选项" />
-                            <UniformGrid Columns="2" Margin="0,6,0,0">
-                                <CheckBox x:Name="ShowGridCheckBox" IsChecked="{Binding Configuration.ShowGrid}" Margin="0,0,12,4" VerticalAlignment="Center" Content="显示网格" />
-                                <CheckBox x:Name="ShowCoordinatesCheckBox" IsChecked="{Binding Configuration.ShowCoordinates}" Margin="0,0,12,4" VerticalAlignment="Center" Content="显示坐标" />
-                                <CheckBox x:Name="ShowFlatCheckBox" IsChecked="{Binding Configuration.ShowFlat}" Margin="0,0,12,0" VerticalAlignment="Center" Content="显示 Flat" />
-                                <CheckBox x:Name="ShowNoDieCellsCheckBox" IsChecked="{Binding Configuration.ShowNoDieCells}" Margin="0,0,12,0" VerticalAlignment="Center" Content="显示无芯片" />
-                            </UniformGrid>
-                            <Grid Margin="0,8,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="70" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock VerticalAlignment="Center" Text="格间隙" />
-                                <TextBox x:Name="CellGapBox" Text="{Binding Configuration.CellGapText, UpdateSourceTrigger=PropertyChanged}" Grid.Column="1" Margin="6,0,16,0" />
-                                <CheckBox x:Name="InvertXCheckBox" IsChecked="{Binding Configuration.InvertX}" Grid.Column="2" Margin="0,0,12,0" VerticalAlignment="Center" Content="反转 X" />
-                                <CheckBox x:Name="InvertYCheckBox" IsChecked="{Binding Configuration.InvertY}" Grid.Column="3" VerticalAlignment="Center" Content="反转 Y" />
-                            </Grid>
-                        </StackPanel>
-
-                        <UniformGrid DockPanel.Dock="Bottom" Columns="4" Margin="0,10,0,0">
-                            <Button Margin="0,0,6,0" Command="{Binding Configuration.SaveProfileCommand}" Content="保存" />
-                            <Button Margin="0,0,6,0" Command="{Binding Configuration.ImportProfileCommand}" Content="导入" />
-                            <Button Margin="0,0,6,0" Command="{Binding Configuration.ExportProfileCommand}" Content="导出" />
-                            <Button Command="{Binding Configuration.ResetRulesCommand}" Content="恢复默认" />
-                        </UniformGrid>
-
-                        <DataGrid x:Name="RulesGrid" ItemsSource="{Binding Configuration.RuleRows}"
-                                  AutoGenerateColumns="False"
-                                  CanUserAddRows="False"
-                                  ColumnHeaderHeight="34"
-                                  HorizontalScrollBarVisibility="Disabled"
-                                  RowHeight="34"
-                                  SelectionMode="Single"
-                                  VerticalScrollBarVisibility="Auto">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Width="56"
-                                                    Header="符号"
-                                                    IsReadOnly="True"
-                                                    Binding="{Binding Symbol}" />
-                                <DataGridComboBoxColumn Width="92" ItemsSource="{x:Static presentation:ViewValues.BinCategories}"
-                                                        Header="分类"
-                                                        SelectedItemBinding="{Binding Category, UpdateSourceTrigger=PropertyChanged}" />
-                                <DataGridTextColumn Width="*"
-                                                    MinWidth="110"
-                                                    Header="名称"
-                                                    Binding="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-                                            <Setter Property="ToolTip" Value="{Binding DisplayName}" />
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                                <DataGridTemplateColumn Width="50" Header="颜色">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <Button Width="30"
+                            <DataGrid
+                                x:Name="RulesGrid"
+                                AutoGenerateColumns="False"
+                                CanUserAddRows="False"
+                                ColumnHeaderHeight="34"
+                                HorizontalScrollBarVisibility="Disabled"
+                                ItemsSource="{Binding Configuration.RuleRows}"
+                                RowHeight="34"
+                                SelectionMode="Single"
+                                VerticalScrollBarVisibility="Auto">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn
+                                        Width="56"
+                                        Binding="{Binding Symbol}"
+                                        Header="符号"
+                                        IsReadOnly="True" />
+                                    <DataGridComboBoxColumn
+                                        Width="92"
+                                        Header="分类"
+                                        ItemsSource="{x:Static presentation:ViewValues.BinCategories}"
+                                        SelectedItemBinding="{Binding Category, UpdateSourceTrigger=PropertyChanged}" />
+                                    <DataGridTextColumn
+                                        Width="*"
+                                        MinWidth="110"
+                                        Binding="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}"
+                                        Header="名称">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                                <Setter Property="ToolTip" Value="{Binding DisplayName}" />
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <DataGridTemplateColumn Width="50" Header="颜色">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button
+                                                    Width="30"
                                                     Height="24"
                                                     MinHeight="24"
                                                     Padding="0"
                                                     HorizontalAlignment="Center"
-                                                    Command="{Binding DataContext.Configuration.ChooseColorCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" CommandParameter="{Binding}"
+                                                    Command="{Binding DataContext.Configuration.ChooseColorCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                    CommandParameter="{Binding}"
                                                     ToolTip="选择颜色">
-                                                <Border Width="18"
+                                                    <Border
+                                                        Width="18"
                                                         Height="18"
                                                         Background="{Binding ColorHex}"
                                                         BorderBrush="{StaticResource StrongBorderBrush}"
                                                         BorderThickness="1" />
-                                            </Button>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Width="46" Header="显示">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <CheckBox HorizontalAlignment="Center"
-                                                      IsChecked="{Binding IsVisible, UpdateSourceTrigger=PropertyChanged}"
-                                                      ToolTip="控制此 Bin 是否显示在地图上。" />
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Width="46" Header="统计">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <CheckBox HorizontalAlignment="Center"
-                                                      IsChecked="{Binding IncludeInStatistics, UpdateSourceTrigger=PropertyChanged}"
-                                                      ToolTip="控制此 Bin 是否纳入统计。" />
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Width="74" Header="确认">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <CheckBox HorizontalAlignment="Center"
-                                                      Foreground="{StaticResource AccentBrush}"
-                                                      IsChecked="{Binding IsConfirmed, UpdateSourceTrigger=PropertyChanged}"
-                                                      Content="{Binding StatusText}"
-                                                      ToolTip="勾选表示已确认此 Bin 的分类。" />
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </DockPanel>
-                </TabItem>
+                                                </Button>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Width="46" Header="显示">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <CheckBox
+                                                    HorizontalAlignment="Center"
+                                                    IsChecked="{Binding IsVisible, UpdateSourceTrigger=PropertyChanged}"
+                                                    ToolTip="控制此 Bin 是否显示在地图上。" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Width="46" Header="统计">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <CheckBox
+                                                    HorizontalAlignment="Center"
+                                                    IsChecked="{Binding IncludeInStatistics, UpdateSourceTrigger=PropertyChanged}"
+                                                    ToolTip="控制此 Bin 是否纳入统计。" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Width="74" Header="确认">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <CheckBox
+                                                    HorizontalAlignment="Center"
+                                                    Content="{Binding StatusText}"
+                                                    Foreground="{StaticResource AccentBrush}"
+                                                    IsChecked="{Binding IsConfirmed, UpdateSourceTrigger=PropertyChanged}"
+                                                    ToolTip="勾选表示已确认此 Bin 的分类。" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </TabItem>
 
-                <TabItem Header="图例" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                    <DockPanel>
-                        <WrapPanel DockPanel.Dock="Top" Margin="8,8,8,0">
-                            <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Text="分类筛选" />
-                            <CheckBox x:Name="NoDieCategoryCheckBox" IsChecked="{Binding Configuration.VisibleNoDie}" Margin="0,0,10,0" Content="NoDie" />
-                            <CheckBox x:Name="PassCategoryCheckBox" IsChecked="{Binding Configuration.VisiblePass}" Margin="0,0,10,0" Content="Pass" />
-                            <CheckBox x:Name="FailCategoryCheckBox" IsChecked="{Binding Configuration.VisibleFail}" Margin="0,0,10,0" Content="Fail" />
-                            <CheckBox x:Name="CustomCategoryCheckBox" IsChecked="{Binding Configuration.VisibleCustom}" Content="Custom" />
-                        </WrapPanel>
-                        <ListBox x:Name="LegendList" ItemsSource="{Binding Configuration.LegendItems}"
-                             Background="{StaticResource PanelBrush}"
-                             BorderBrush="{StaticResource LineBrush}"
-                             Foreground="{StaticResource TextBrush}"
-                             MouseDoubleClick="OnLegendMouseDoubleClick"
-                             PreviewMouseLeftButtonUp="OnLegendPreviewMouseLeftButtonUp">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Width="330" Margin="2">
-                                    <Grid.Style>
-                                        <Style TargetType="Grid">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsVisible}" Value="False">
-                                                    <Setter Property="Opacity" Value="0.45" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Grid.Style>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="24" />
-                                        <ColumnDefinition Width="54" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="64" />
-                                        <ColumnDefinition Width="58" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Width="15"
-                                            Height="15"
-                                            HorizontalAlignment="Left"
-                                            Background="{Binding ColorHex}"
-                                            BorderBrush="{StaticResource StrongBorderBrush}"
-                                            BorderThickness="1" />
-                                    <TextBlock Grid.Column="1"
-                                               FontFamily="Consolas"
-                                               FontWeight="SemiBold"
-                                               Text="{Binding Symbol}" />
-                                    <TextBlock Grid.Column="2"
-                                               Margin="8,0,0,0"
-                                               Text="{Binding DisplayName}"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="3"
-                                               Margin="8,0,0,0"
-                                               Foreground="{StaticResource MutedTextBrush}"
-                                               Text="{Binding CategoryText}" />
-                                    <TextBlock Grid.Column="4"
-                                               HorizontalAlignment="Right"
-                                               FontFamily="Consolas"
-                                               Text="{Binding Count}" />
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                        </ListBox>
-                    </DockPanel>
-                </TabItem>
+                    <TabItem
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch"
+                        Header="图例">
+                        <DockPanel>
+                            <WrapPanel Margin="8,8,8,0" DockPanel.Dock="Top">
+                                <TextBlock
+                                    Margin="0,0,8,0"
+                                    VerticalAlignment="Center"
+                                    Foreground="{StaticResource MutedTextBrush}"
+                                    Text="分类筛选" />
+                                <CheckBox
+                                    x:Name="NoDieCategoryCheckBox"
+                                    Margin="0,0,10,0"
+                                    Content="NoDie"
+                                    IsChecked="{Binding Configuration.VisibleNoDie}" />
+                                <CheckBox
+                                    x:Name="PassCategoryCheckBox"
+                                    Margin="0,0,10,0"
+                                    Content="Pass"
+                                    IsChecked="{Binding Configuration.VisiblePass}" />
+                                <CheckBox
+                                    x:Name="FailCategoryCheckBox"
+                                    Margin="0,0,10,0"
+                                    Content="Fail"
+                                    IsChecked="{Binding Configuration.VisibleFail}" />
+                                <CheckBox
+                                    x:Name="CustomCategoryCheckBox"
+                                    Content="Custom"
+                                    IsChecked="{Binding Configuration.VisibleCustom}" />
+                            </WrapPanel>
+                            <ListBox
+                                x:Name="LegendList"
+                                Background="{StaticResource PanelBrush}"
+                                BorderBrush="{StaticResource LineBrush}"
+                                Foreground="{StaticResource TextBrush}"
+                                ItemsSource="{Binding Configuration.LegendItems}"
+                                MouseDoubleClick="OnLegendMouseDoubleClick"
+                                PreviewMouseLeftButtonUp="OnLegendPreviewMouseLeftButtonUp">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Width="330" Margin="2">
+                                            <Grid.Style>
+                                                <Style TargetType="Grid">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsVisible}" Value="False">
+                                                            <Setter Property="Opacity" Value="0.45" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Grid.Style>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="24" />
+                                                <ColumnDefinition Width="54" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="64" />
+                                                <ColumnDefinition Width="58" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border
+                                                Width="15"
+                                                Height="15"
+                                                HorizontalAlignment="Left"
+                                                Background="{Binding ColorHex}"
+                                                BorderBrush="{StaticResource StrongBorderBrush}"
+                                                BorderThickness="1" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                FontFamily="Consolas"
+                                                FontWeight="SemiBold"
+                                                Text="{Binding Symbol}" />
+                                            <TextBlock
+                                                Grid.Column="2"
+                                                Margin="8,0,0,0"
+                                                Text="{Binding DisplayName}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <TextBlock
+                                                Grid.Column="3"
+                                                Margin="8,0,0,0"
+                                                Foreground="{StaticResource MutedTextBrush}"
+                                                Text="{Binding CategoryText}" />
+                                            <TextBlock
+                                                Grid.Column="4"
+                                                HorizontalAlignment="Right"
+                                                FontFamily="Consolas"
+                                                Text="{Binding Count}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </TabItem>
 
-                <TabItem Header="芯片编辑" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                    <StackPanel Margin="14">
-                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="修改芯片 Bin" />
-                        <TextBlock x:Name="EditSelectionCountText" Text="{Binding Editing.SelectionCountText}"
-                                   Margin="0,8,0,0"
-                                   Foreground="{StaticResource MutedTextBrush}" />
-                        <TextBlock Margin="0,14,0,0" Text="目标 Bin" />
-                        <ComboBox x:Name="EditTargetBinComboBox" ItemsSource="{Binding Editing.BinChoices}" SelectedItem="{Binding Editing.SelectedBin, Mode=TwoWay}"
-                                  Margin="0,6,0,0"
-                                  DisplayMemberPath="DisplayText" />
-                        <TextBlock Margin="0,12,0,0" Text="或输入新的 Bin 符号" />
-                        <TextBox x:Name="EditNewBinTextBox" Text="{Binding Editing.NewBinText, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0" />
-                        <Button x:Name="ApplyBinEditButton"
+                    <TabItem
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch"
+                        Header="芯片编辑">
+                        <StackPanel Margin="14">
+                            <TextBlock
+                                FontSize="16"
+                                FontWeight="SemiBold"
+                                Text="修改芯片 Bin" />
+                            <TextBlock
+                                x:Name="EditSelectionCountText"
+                                Margin="0,8,0,0"
+                                Foreground="{StaticResource MutedTextBrush}"
+                                Text="{Binding Editing.SelectionCountText}" />
+                            <TextBlock Margin="0,14,0,0" Text="目标 Bin" />
+                            <ComboBox
+                                x:Name="EditTargetBinComboBox"
+                                Margin="0,6,0,0"
+                                DisplayMemberPath="DisplayText"
+                                ItemsSource="{Binding Editing.BinChoices}"
+                                SelectedItem="{Binding Editing.SelectedBin, Mode=TwoWay}" />
+                            <TextBlock Margin="0,12,0,0" Text="或输入新的 Bin 符号" />
+                            <TextBox
+                                x:Name="EditNewBinTextBox"
+                                Margin="0,6,0,0"
+                                Text="{Binding Editing.NewBinText, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button
+                                x:Name="ApplyBinEditButton"
                                 Margin="0,14,0,0"
                                 HorizontalAlignment="Left"
                                 Command="{Binding Editing.ApplyCommand}"
-                                Content="应用修改"
-                                 />
-                    </StackPanel>
-                </TabItem>
+                                Content="应用修改" />
+                        </StackPanel>
+                    </TabItem>
 
-                <TabItem Header="选区" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <TextBlock x:Name="SelectionStatisticsText" Text="{Binding Statistics.SelectionStatistics}"
-                                   Margin="14"
-                                   Foreground="{StaticResource TextBrush}"
-                                   TextWrapping="Wrap" />
-                    </ScrollViewer>
-                </TabItem>
+                    <TabItem
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch"
+                        Header="选区">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <TextBlock
+                                x:Name="SelectionStatisticsText"
+                                Margin="14"
+                                Foreground="{StaticResource TextBrush}"
+                                Text="{Binding Statistics.SelectionStatistics}"
+                                TextWrapping="Wrap" />
+                        </ScrollViewer>
+                    </TabItem>
                 </TabControl>
             </Grid>
         </Grid>
 
-        <StatusBar Grid.Row="2"
-                   Background="{StaticResource SurfaceBrush}"
-                   Foreground="{StaticResource TextBrush}">
+        <StatusBar
+            Grid.Row="2"
+            Background="{StaticResource SurfaceBrush}"
+            Foreground="{StaticResource TextBrush}">
             <StatusBarItem>
                 <TextBlock x:Name="CursorStatusText" Text="{Binding Statistics.CursorStatus}" />
             </StatusBarItem>
@@ -442,9 +611,11 @@
             </StatusBarItem>
             <Separator />
             <StatusBarItem>
-                <TextBlock x:Name="WarningStatusText" Text="{Binding Statistics.WarningStatus}"
-                           Foreground="{StaticResource AccentBrush}"
-                           TextTrimming="CharacterEllipsis" />
+                <TextBlock
+                    x:Name="WarningStatusText"
+                    Foreground="{StaticResource AccentBrush}"
+                    Text="{Binding Statistics.WarningStatus}"
+                    TextTrimming="CharacterEllipsis" />
             </StatusBarItem>
         </StatusBar>
     </Grid>

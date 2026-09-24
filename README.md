@@ -12,7 +12,7 @@ Windows WPF WaferMap viewer.
 
 ## Requirements
 
-- Windows 10 or later
+- Windows 10 version 2004 (build 19041) or later
 - .NET 10 Desktop Runtime
 
 ## Build
@@ -65,7 +65,7 @@ dotnet run --project .\tests\MvvmRegression -c Release -- --smoke samples/KQ0600
 
 The runner uses a real STA dispatcher and temporary settings. It checks commands, profile rules, search/editing, save/close decisions, background exports, actual DataGrid pending input, and window bindings. The sample smoke mode creates the production window with injected temporary settings and waits for its normal close; it is not a substitute for manual App startup or visual inspection. See [the verification checklist](docs/testing/main-mvvm-smoke-checklist.md) for coverage and remaining manual checks.
 
-Release builds currently retain NU1701 compatibility warnings from the existing OpenTK/SkiaSharp WPF packages.
+The WPF projects target `net10.0-windows10.0.19041.0` to select the modern .NET assets supplied by SkiaSharp.Views.WPF 4.152.0. Keep application, library, and WPF test targets aligned; an unspecified Windows platform version falls back to legacy Framework assets and produces NU1701 warnings.
 
 ## Open a map
 

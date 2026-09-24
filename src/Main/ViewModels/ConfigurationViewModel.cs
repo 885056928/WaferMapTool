@@ -9,8 +9,13 @@ using WaferMap.Models;
 using WaferMap.ViewModels;
 using ObservableObject = Main.Infrastructure.ObservableObject;
 namespace Main.ViewModels;
+/// <summary>
+/// 配置面板：管理方案、稳定的规则编辑行、显示选项及分类可见性。
+/// </summary>
 internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
 {
+    #region 依赖与同步保护状态
+
     private readonly IWaferMapSession _session;
     private readonly OperationState _state;
     private readonly IUserDialogService _dialogs;
@@ -18,6 +23,10 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
     private bool _refreshing, _applying, _committing;
     private string _profileName = "", _cellGapText = "";
     private IReadOnlyList<BinRuleViewModel> _rows = Array.Empty<BinRuleViewModel>();
+    #endregion
+
+    #region 绑定属性与编辑草稿
+
     public IReadOnlyList<BinRuleViewModel> RuleRows => _rows;
     public IReadOnlyList<LegendItemViewModel> LegendItems => _session.LegendItems;
     public IReadOnlyList<string> ProfileNames => _session.ProfileNames;
@@ -53,6 +62,10 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
     public bool VisibleFail { get => _visibleFail; set { if (SetProperty(ref _visibleFail, value)) ApplyCategory(BinCategory.Fail, value); } }
     private bool _visibleCustom;
     public bool VisibleCustom { get => _visibleCustom; set { if (SetProperty(ref _visibleCustom, value)) ApplyCategory(BinCategory.Custom, value); } }
+    #endregion
+
+    #region 命令与变更通知
+
     public RelayCommand NewProfileCommand { get; }
     public RelayCommand RenameProfileCommand { get; }
     public RelayCommand DeleteProfileCommand { get; }
@@ -65,6 +78,10 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
     public event EventHandler<bool>? RulesApplied;
     public event EventHandler? DisplayChanged;
     public event EventHandler? CategoryVisibilityChanged;
+    #endregion
+
+    #region 初始化
+
     public ConfigurationViewModel(IWaferMapSession session, OperationState state, IUserDialogService dialogs, IEditCommitter edits)
     {
         _session = session; _state = state; _dialogs = dialogs; _edits = edits;
@@ -109,6 +126,10 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
         _state.PropertyChanged += OnStateChanged;
         Refresh();
     }
+    #endregion
+
+    #region 配置操作与规则提交
+
     private RelayCommand Command(Action action) => new(() => Run(action), () => _state.IsIdle);
     private void Run(Action action)
     {
@@ -118,6 +139,9 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
         catch (Exception error) when (IsConfigurationException(error)) { _dialogs.ShowError("配置操作失败", error.Message); }
         finally { Refresh(); }
     }
+    /// <summary>
+    /// 先通过视图桥接提交当前单元格，再同步规则；提交失败时调用方应中止后续操作。
+    /// </summary>
     public bool CommitRules()
     {
         if (_committing) return true;
@@ -125,6 +149,9 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
         try { if (!_edits.TryCommit()) return false; ApplyRows(); return true; }
         finally { _committing = false; }
     }
+    /// <summary>
+    /// 会话应用规则后会重建行集合；保留界面草稿实例并复制到当前会话行，避免输入过程中丢失焦点。
+    /// </summary>
     private void ApplyRows()
     {
         if (_applying) return;
@@ -146,6 +173,10 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
         }
         finally { _applying = false; }
     }
+    #endregion
+
+    #region 规则事件与方案刷新
+
     private void OnRowChanged(object? sender, EventArgs e)
     {
         if (_applying || _refreshing || _committing || !_state.IsIdle) return;
@@ -156,6 +187,9 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
     {
         Refresh(); RulesApplied?.Invoke(this, changed); DisplayChanged?.Invoke(this, EventArgs.Empty);
     }
+    /// <summary>
+    /// 从会话重新绑定时解除旧行事件；刷新保护标志防止属性回填再次触发配置写入。
+    /// </summary>
     public void Refresh()
     {
         if (_applying || _refreshing) return;
@@ -187,6 +221,13 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
         }
         finally { _refreshing = false; }
     }
+    #endregion
+
+    #region 显示选项与分类筛选
+
+    /// <summary>
+    /// 兼容当前区域与固定区域的小数格式；非法输入暂不应用，有效间隙限制在允许范围内。
+    /// </summary>
     private void ApplyDisplay()
     {
         if (_refreshing || !_state.IsIdle) return;
@@ -212,6 +253,10 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
         RaisePropertyChanged(nameof(LegendItems));
         CategoryVisibilityChanged?.Invoke(this, EventArgs.Empty);
     }
+    #endregion
+
+    #region 会话事件与命令状态
+
     private void OnSessionChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(IWaferMapSession.RuleRows) or nameof(IWaferMapSession.ProfileNames)) Refresh();
@@ -223,6 +268,10 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
             ImportProfileCommand, ExportProfileCommand, ResetRulesCommand }) command.NotifyCanExecuteChanged();
         ChooseColorCommand.NotifyCanExecuteChanged(); ToggleVisibilityCommand.NotifyCanExecuteChanged();
     }
+    #endregion
+
+    #region 异常分类与资源释放
+
     private static bool IsConfigurationException(Exception error) => error is JsonException or IOException
         or UnauthorizedAccessException or InvalidOperationException or ArgumentException;
     public void Dispose()
@@ -230,4 +279,6 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
         foreach (var row in _rows) row.Changed -= OnRowChanged;
         _session.PropertyChanged -= OnSessionChanged; _state.PropertyChanged -= OnStateChanged;
     }
+
+    #endregion
 }

@@ -4,10 +4,19 @@ using Main.Services;
 using WaferMap.Rendering;
 using WaferMap.Services;
 namespace Main.ViewModels;
+/// <summary>
+/// 主窗口导出流程：在界面线程捕获快照，后台仅执行快照渲染和文件写入。
+/// </summary>
 internal sealed partial class MainWindowViewModel
 {
+    #region 导出命令
+
     public AsyncRelayCommand ExportCsvCommand { get; private set; } = null!;
     public AsyncRelayCommand ExportPngCommand { get; private set; } = null!;
+    #endregion
+
+    #region 命令初始化与状态刷新
+
     partial void InitializeExportCommands()
     {
         ExportCsvCommand = new(() => ExportAsync(false), CanUseMap, e => ShowError("导出失败", e));
@@ -17,6 +26,13 @@ internal sealed partial class MainWindowViewModel
     {
         ExportCsvCommand?.NotifyCanExecuteChanged(); ExportPngCommand?.NotifyCanExecuteChanged();
     }
+    #endregion
+
+    #region 快照捕获与异步导出
+
+    /// <summary>
+    /// 先提交规则并取得路径、选项和视口，再转入导出状态；租约在成功、取消及异常时均会释放。
+    /// </summary>
     private async Task ExportAsync(bool png)
     {
         using var lease = _state.TryEnter(OperationKind.Confirming);
@@ -47,4 +63,6 @@ internal sealed partial class MainWindowViewModel
         }
         catch (Exception error) when (IsOperationException(error)) { ShowError("导出失败", error); }
     }
+
+    #endregion
 }

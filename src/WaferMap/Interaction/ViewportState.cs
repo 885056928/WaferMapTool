@@ -5,6 +5,7 @@ namespace WaferMap.Interaction;
 
 public sealed class ViewportState
 {
+    private const double MaximumZoom = 64;
     public double Zoom { get; set; } = 1;
     public double CenterX { get; set; }
     public double CenterY { get; set; }
@@ -24,7 +25,7 @@ public sealed class ViewportState
         var content = GetContentBounds(viewportWidth, viewportHeight);
         var usableWidth = Math.Max(1, content.Width - padding * 2);
         var usableHeight = Math.Max(1, content.Height - padding * 2);
-        Zoom = Math.Clamp(Math.Min(usableWidth / displayWidth, usableHeight / displayHeight), 0.05, 32);
+        Zoom = Math.Clamp(Math.Min(usableWidth / displayWidth, usableHeight / displayHeight), 0.05, MaximumZoom);
         CenterX = displayWidth / 2d;
         CenterY = displayHeight / 2d;
     }
@@ -54,7 +55,7 @@ public sealed class ViewportState
     {
         var content = GetContentBounds(viewportWidth, viewportHeight);
         var anchor = ScreenToDisplay(x, y, viewportWidth, viewportHeight);
-        Zoom = Math.Clamp(Zoom * factor, 0.05, 32);
+        Zoom = Math.Clamp(Zoom * factor, 0.05, MaximumZoom);
         CenterX = anchor.X - (x - content.Left - content.Width / 2d) / Zoom;
         CenterY = anchor.Y - (y - content.Top - content.Height / 2d) / Zoom;
     }
