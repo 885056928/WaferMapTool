@@ -11,13 +11,30 @@ public sealed class RowDataWaferMapParser
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public static bool CanParse(string text)
-        => text.Contains("RowData:", StringComparison.OrdinalIgnoreCase) &&
-           text.Contains("ROWCT:", StringComparison.OrdinalIgnoreCase) &&
-           text.Contains("COLCT:", StringComparison.OrdinalIgnoreCase);
+    {
+        WaferMapParseLimits.ValidateText(text);
+        // Use the same header grammar as Parse, including whitespace before ':'.
+        using var reader = new System.IO.StringReader(text);
+        var hasRows = false;
+        var hasColumns = false;
+        var hasData = false;
+        while (reader.ReadLine() is { } line)
+        {
+            var match = HeaderRegex.Match(line);
+            if (!match.Success) continue;
+            var key = match.Groups["key"].Value;
+            hasRows |= key.Equals("ROWCT", StringComparison.OrdinalIgnoreCase);
+            hasColumns |= key.Equals("COLCT", StringComparison.OrdinalIgnoreCase);
+            hasData |= key.Equals("RowData", StringComparison.OrdinalIgnoreCase);
+            if (hasRows && hasColumns && hasData) return true;
+        }
+
+        return false;
+    }
 
     public WaferMapDocument Parse(string text)
     {
-        ArgumentNullException.ThrowIfNull(text);
+        WaferMapParseLimits.ValidateText(text);
 
         var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         var headers = new Dictionary<string, (string Value, int Line)>(StringComparer.OrdinalIgnoreCase);
@@ -35,17 +52,20 @@ public sealed class RowDataWaferMapParser
 
         var columns = ParseRequiredPositiveInt(headers, "COLCT");
         var rows = ParseRequiredPositiveInt(headers, "ROWCT");
-        var matrixRows = new List<string[]>(rows);
+        var cellCount = WaferMapParseLimits.ValidateDimensions(
+            columns, rows, Math.Max(headers["COLCT"].Line, headers["ROWCT"].Line));
+        var matrixRows = new List<(string[] Cells, int Line)>(rows);
 
         for (var index = 0; index < lines.Length; index++)
         {
-            var line = lines[index].Trim();
-            if (!line.StartsWith("RowData:", StringComparison.OrdinalIgnoreCase))
+            var match = HeaderRegex.Match(lines[index]);
+            if (!match.Success || !match.Groups["key"].Value.Equals("RowData", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
-            var row = Regex.Split(line[8..].Trim(), @"\s+");
+            var value = match.Groups["value"].Value.Trim();
+            var row = value.Length == 0 ? Array.Empty<string>() : Regex.Split(value, @"\s+");
             if (row.Length != columns)
             {
                 throw new WaferMapParseException(
@@ -53,7 +73,7 @@ public sealed class RowDataWaferMapParser
                     index + 1);
             }
 
-            matrixRows.Add(row);
+            matrixRows.Add((row, index + 1));
             if (matrixRows.Count > rows)
             {
                 throw new WaferMapParseException(
@@ -71,16 +91,16 @@ public sealed class RowDataWaferMapParser
 
         var symbolIds = new Dictionary<string, ushort>(StringComparer.Ordinal);
         var symbols = new List<string>();
-        var cellIds = new ushort[columns * rows];
+        var cellIds = new ushort[cellCount];
         var cellIndex = 0;
 
         foreach (var row in matrixRows)
         {
-            foreach (var symbol in row)
+            foreach (var symbol in row.Cells)
             {
                 if (!symbolIds.TryGetValue(symbol, out var symbolId))
                 {
-                    symbolId = checked((ushort)symbols.Count);
+                    symbolId = WaferMapParseLimits.NextSymbolId(symbols.Count, row.Line);
                     symbolIds.Add(symbol, symbolId);
                     symbols.Add(symbol);
                 }

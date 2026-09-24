@@ -56,10 +56,19 @@ public sealed class WaferMapSettingsStore
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
-            var backupPath = SettingsPath + $".corrupt-{DateTime.Now:yyyyMMddHHmmss}";
-            File.Copy(SettingsPath, backupPath, overwrite: true);
-            LastLoadBackupPath = backupPath;
-            LastLoadWarning = $"配置文件损坏，已备份到 {backupPath}，当前使用默认配置。";
+            LastLoadWarning = $"配置文件无法读取或内容无效，当前使用默认配置。原因：{exception.Message}";
+            var backupPath = SettingsPath + $".corrupt-{DateTime.Now:yyyyMMddHHmmss}-{Guid.NewGuid():N}";
+            try
+            {
+                File.Copy(SettingsPath, backupPath, overwrite: false);
+                LastLoadBackupPath = backupPath;
+                LastLoadWarning += $" 已备份到 {backupPath}。";
+            }
+            catch (Exception backupException) when (backupException is IOException or UnauthorizedAccessException)
+            {
+                // Recovery must remain available even when the source cannot be backed up.
+                LastLoadWarning += $" 备份失败：{backupException.Message}";
+            }
             return WaferMapSettings.CreateDefault();
         }
     }

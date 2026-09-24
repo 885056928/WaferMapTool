@@ -12,7 +12,7 @@ public sealed class TextWaferMapParser
 
     public WaferMapDocument Parse(string text)
     {
-        ArgumentNullException.ThrowIfNull(text);
+        WaferMapParseLimits.ValidateText(text);
         return RowDataWaferMapParser.CanParse(text)
             ? new RowDataWaferMapParser().Parse(text)
             : ParseClassic(text);
@@ -51,6 +51,8 @@ public sealed class TextWaferMapParser
         {
             throw new WaferMapParseException("Y header must be a positive integer.", yHeader.Line);
         }
+
+        WaferMapParseLimits.ValidateDimensions(columns, rows, Math.Max(xHeader.Line, yHeader.Line));
 
         var lastHeaderLine = headers.Values.Max(header => header.Line);
         var dataStart = lastHeaderLine;
@@ -127,7 +129,7 @@ public sealed class TextWaferMapParser
             var symbol = values[index].Symbol;
             if (!symbolIds.TryGetValue(symbol, out var symbolId))
             {
-                symbolId = checked((ushort)symbols.Count);
+                symbolId = WaferMapParseLimits.NextSymbolId(symbols.Count, values[index].Line);
                 symbolIds.Add(symbol, symbolId);
                 symbols.Add(symbol);
             }
