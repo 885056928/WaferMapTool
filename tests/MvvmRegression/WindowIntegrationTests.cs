@@ -7,6 +7,20 @@ using Main.ViewModels;
 namespace MvvmRegression;
 internal static class WindowIntegrationTests
 {
+    public static async Task SampleStartupAndClose(string path)
+    {
+        using var f = new Fixture(); var dialogs = new Dialogs();
+        var window = new Main.MainWindow(f.Session, dialogs) { ShowActivated = false, ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = -10000, Top = -10000 };
+        window.Show();
+        await window.LoadFileAsync(Path.GetFullPath(path));
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.That(f.Session.CurrentDocument is not null && dialogs.Errors.Count == 0);
+        var closed = new TaskCompletionSource();
+        window.Closed += (_, _) => closed.SetResult();
+        window.Close();
+        await closed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
     [Case("Window")]
     public static async Task PendingGridEditExportsAndBusyCloseIsRejected()
     {

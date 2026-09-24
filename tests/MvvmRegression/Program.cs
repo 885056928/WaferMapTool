@@ -19,6 +19,13 @@ internal static class Program
         {
             try
             {
+                if (args.Length == 2 && args[0] == "--smoke")
+                {
+                    count++;
+                    await WindowIntegrationTests.SampleStartupAndClose(args[1]);
+                    Console.WriteLine($"PASS Window/SampleStartupAndClose {Path.GetFileName(args[1])}");
+                    return;
+                }
                 foreach (var type in Assembly.GetExecutingAssembly().GetTypes().OrderBy(t => t.Name))
                 foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Static))
                 {
@@ -38,6 +45,7 @@ internal static class Program
                 }
                 if (count == 0) { failures++; Console.WriteLine("FAIL No tests selected"); }
             }
+            catch (Exception error) { failures++; Console.WriteLine($"FAIL {error}"); }
             finally { application.Shutdown(); }
         });
         application.Run();

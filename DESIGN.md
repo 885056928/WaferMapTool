@@ -53,3 +53,9 @@ The shared theme applies to the main workspace, toolbar, status bar, tabs, data 
 ## UI Ownership
 
 `Main` owns all application UI and dialog code. `WaferMap` exposes only `WaferMapControl` plus non-visual interfaces and services, so the map library has no application pages, windows, or settings UI.
+
+The MVVM migration preserves these visual tokens, layout, and control sizing. XAML binds to a root view model and configuration, editing, search, and statistics children. Dialog input validation belongs to dialog view models. View code handles only WPF lifecycle, focus, hit testing, and drawer behavior.
+
+Opening, saving, and exporting share one operation state. Commands reject overlap; the content surface disables during asynchronous work and the status bar describes the active operation. Confirmation keeps the grid available long enough to commit pending edits before a modal prompt. Closing is deferred until the view model accepts it.
+
+Editable rule rows keep stable bound instances while live session rules refresh, so typing does not replace the active editor. New document loads reset the viewport; edits to the current document preserve it. The map presenter is the only view model boundary to the rendering control and releases its event subscriptions when the window closes.

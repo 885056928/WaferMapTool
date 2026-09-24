@@ -4,8 +4,9 @@ Windows WPF WaferMap viewer.
 
 ## Architecture
 
-- `Main` is the startup project and owns the window, toolbar, settings panel, status bar, dialogs, and all UI interactions.
-- `MainWindow.xaml.cs` contains startup wiring and the settings drawer. The `Files`, `Interaction`, `Configuration`, `Editing`, `Export`, and `Statistics` partial files group the existing event handlers by responsibility.
+- `Main` uses lightweight MVVM without an additional framework. `App` composes the session, dialogs, window, presenter, and view models.
+- `MainWindowViewModel` coordinates opening, saving, closing, and exporting through a shared operation state. Configuration, editing, search, statistics, and dialog inputs have dedicated view models.
+- XAML binds state and commands. `MainWindow.xaml.cs` retains only drag/drop, focus-sensitive keyboard routing, legend hit testing, drawer timing, and the asynchronous close bridge. `WaferMapPresenter` owns map control access; `WpfEditCommitter` commits pending grid input before file/profile operations.
 - `Main/Services` owns the export snapshot and background operation. Export captures document cells, rules, display options, and category visibility before starting a worker; UI objects are never accessed by that worker.
 - `WaferMap` is the reusable map library. Its only UI element is `WaferMapControl`; map state and operations are exposed through `IWaferMapSession` and the public parsing, rendering, rule, search, import, export, and save services.
 
@@ -51,7 +52,20 @@ Run export checks on Windows with the .NET Desktop Runtime:
 dotnet run --project .\tests\ExportRegression -c Release
 ```
 
-These checks exercise a real WPF dispatcher, duplicate-export rejection, failure recovery, snapshot isolation, CSV output, and both PNG modes. The runner references the production map library and compiles the application's export services directly, without a separate test framework dependency.
+These checks exercise a real WPF dispatcher, duplicate-export rejection, failure recovery, snapshot isolation, CSV output, and both PNG modes. The runner references the production Main assembly, without a separate test framework dependency.
+
+Run MVVM and real-window binding checks:
+
+```powershell
+dotnet run --project .\tests\MvvmRegression -c Release
+dotnet run --project .\tests\MvvmRegression -c Release -- --group Window
+dotnet run --project .\tests\MvvmRegression -c Release -- --smoke samples/0514.txt
+dotnet run --project .\tests\MvvmRegression -c Release -- --smoke samples/KQ06005_04.txt
+```
+
+The runner uses a real STA dispatcher and temporary settings. It checks commands, profile rules, search/editing, save/close decisions, background exports, actual DataGrid pending input, and window bindings. The sample smoke mode creates the production window with injected temporary settings and waits for its normal close; it is not a substitute for manual App startup or visual inspection. See [the verification checklist](docs/testing/main-mvvm-smoke-checklist.md) for coverage and remaining manual checks.
+
+Release builds currently retain NU1701 compatibility warnings from the existing OpenTK/SkiaSharp WPF packages.
 
 ## Open a map
 
