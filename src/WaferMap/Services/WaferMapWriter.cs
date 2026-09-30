@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using WaferMap.Models;
 using WaferMap.Rules;
 
@@ -7,6 +8,7 @@ namespace WaferMap.Services;
 
 public static class WaferMapWriter
 {
+    internal const string RulesHeader = "WaferMapToolRules";
     public static async Task WriteFileAsync(
         string path,
         WaferMapDocument document,
@@ -19,7 +21,7 @@ public static class WaferMapWriter
 
         var text = await Task.Run(
             () => document.Format == WaferMapFormat.RowData
-                ? SerializeRowData(document)
+                ? SerializeRowData(document, rules)
                 : SerializeClassic(document, rules),
             cancellationToken);
 
@@ -77,7 +79,7 @@ public static class WaferMapWriter
         return builder.ToString();
     }
 
-    private static string SerializeRowData(WaferMapDocument document)
+    private static string SerializeRowData(WaferMapDocument document, BinRuleSet rules)
     {
         var builder = new StringBuilder();
         builder.AppendLine($"DEVICE:{document.Metadata.Device}");
@@ -90,9 +92,20 @@ public static class WaferMapWriter
         foreach (var pair in document.Metadata.AdditionalHeaders
                      .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
         {
+            if (pair.Key.Equals(RulesHeader, StringComparison.OrdinalIgnoreCase)) continue;
+            // 客户分类头与当前分类保持一致，其他附加头原样保留。
+            if (pair.Key.StartsWith("BinInformation", StringComparison.OrdinalIgnoreCase)
+                && rules.Rules.TryGetValue(pair.Key["BinInformation".Length..], out var rule))
+            {
+                if (rule.Category is BinCategory.Pass or BinCategory.Fail)
+                    builder.AppendLine($"{pair.Key}:{rule.Category.ToString().ToUpperInvariant()}");
+                continue;
+            }
             builder.AppendLine($"{pair.Key}:{pair.Value}");
         }
 
+        // 扩展头保存逐 Bin 规则，防止重载时旧客户定义覆盖已保存的统计语义。
+        builder.AppendLine($"{RulesHeader}:{JsonSerializer.Serialize(document.Symbols.Select(rules.GetRule))}");
         AppendMatrix(builder, document, "RowData:");
         return builder.ToString();
     }

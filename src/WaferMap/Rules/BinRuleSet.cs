@@ -104,7 +104,7 @@ public sealed class BinRuleSet
         {
             return symbol switch
             {
-                "___" => new BinRule
+                "___" or "." => new BinRule
                 {
                     Symbol = symbol,
                     Category = BinCategory.NoDie,

@@ -14,7 +14,7 @@ namespace Main.ViewModels;
 /// </summary>
 internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
 {
-    #region 依赖与同步保护状态
+    #region 属性
 
     private readonly IWaferMapSession _session;
     private readonly OperationState _state;
@@ -23,9 +23,6 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
     private bool _refreshing, _applying, _committing;
     private string _profileName = "", _cellGapText = "";
     private IReadOnlyList<BinRuleViewModel> _rows = Array.Empty<BinRuleViewModel>();
-    #endregion
-
-    #region 绑定属性与编辑草稿
 
     public IReadOnlyList<BinRuleViewModel> RuleRows => _rows;
     public IReadOnlyList<LegendItemViewModel> LegendItems => _session.LegendItems;
@@ -62,9 +59,14 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
     public bool VisibleFail { get => _visibleFail; set { if (SetProperty(ref _visibleFail, value)) ApplyCategory(BinCategory.Fail, value); } }
     private bool _visibleCustom;
     public bool VisibleCustom { get => _visibleCustom; set { if (SetProperty(ref _visibleCustom, value)) ApplyCategory(BinCategory.Custom, value); } }
+
+    public event EventHandler<bool>? RulesApplied;
+    public event EventHandler? DisplayChanged;
+    public event EventHandler? CategoryVisibilityChanged;
+
     #endregion
 
-    #region 命令与变更通知
+    #region 命令
 
     public RelayCommand NewProfileCommand { get; }
     public RelayCommand RenameProfileCommand { get; }
@@ -75,12 +77,10 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
     public RelayCommand ResetRulesCommand { get; }
     public RelayCommand<BinRuleViewModel> ChooseColorCommand { get; }
     public RelayCommand<string> ToggleVisibilityCommand { get; }
-    public event EventHandler<bool>? RulesApplied;
-    public event EventHandler? DisplayChanged;
-    public event EventHandler? CategoryVisibilityChanged;
+
     #endregion
 
-    #region 初始化
+    #region 方法
 
     public ConfigurationViewModel(IWaferMapSession session, OperationState state, IUserDialogService dialogs, IEditCommitter edits)
     {
@@ -126,11 +126,9 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
         _state.PropertyChanged += OnStateChanged;
         Refresh();
     }
-    #endregion
-
-    #region 配置操作与规则提交
 
     private RelayCommand Command(Action action) => new(() => Run(action), () => _state.IsIdle);
+    // 配置命令先提交表格草稿，再执行操作；无论成功与否都从会话回填界面。
     private void Run(Action action)
     {
         using var lease = _state.TryEnter(OperationKind.Confirming);
@@ -158,7 +156,7 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
         _applying = true;
         try
         {
-            // Keep editing drafts stable while Session replaces its rule collection.
+            // 会话重建规则行时保留界面草稿，避免应用规则打断正在编辑的单元格。
             foreach (var row in _rows)
             {
                 var target = _session.RuleRows.FirstOrDefault(r => r.Symbol == row.Symbol);
@@ -173,9 +171,6 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
         }
         finally { _applying = false; }
     }
-    #endregion
-
-    #region 规则事件与方案刷新
 
     private void OnRowChanged(object? sender, EventArgs e)
     {
@@ -221,9 +216,6 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
         }
         finally { _refreshing = false; }
     }
-    #endregion
-
-    #region 显示选项与分类筛选
 
     /// <summary>
     /// 兼容当前区域与固定区域的小数格式；非法输入暂不应用，有效间隙限制在允许范围内。
@@ -253,9 +245,6 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
         RaisePropertyChanged(nameof(LegendItems));
         CategoryVisibilityChanged?.Invoke(this, EventArgs.Empty);
     }
-    #endregion
-
-    #region 会话事件与命令状态
 
     private void OnSessionChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -268,9 +257,6 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
             ImportProfileCommand, ExportProfileCommand, ResetRulesCommand }) command.NotifyCanExecuteChanged();
         ChooseColorCommand.NotifyCanExecuteChanged(); ToggleVisibilityCommand.NotifyCanExecuteChanged();
     }
-    #endregion
-
-    #region 异常分类与资源释放
 
     private static bool IsConfigurationException(Exception error) => error is JsonException or IOException
         or UnauthorizedAccessException or InvalidOperationException or ArgumentException;

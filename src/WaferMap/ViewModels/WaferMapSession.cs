@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using WaferMap.Configuration;
 using WaferMap.Models;
 using WaferMap.Parsing;
@@ -114,6 +115,44 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
         var document = await Task.Run(() => _parser.Parse(text));
 
         var rules = CreateRules(document.Symbols, document.Format);
+        // 文件明确声明的分类优先于默认推断；分类附加头随 RowData 文件保存并重载。
+        foreach (var symbol in document.Symbols)
+        {
+            if (!document.Metadata.AdditionalHeaders.TryGetValue("BinInformation" + symbol, out var category))
+                continue;
+            var rule = rules.GetRule(symbol);
+            if (category.Equals("PASS", StringComparison.OrdinalIgnoreCase))
+            {
+                rule.Category = BinCategory.Pass;
+                rule.ColorHex = "#55B96A";
+                rule.DisplayName = "Pass";
+            }
+            else if (category.Equals("FAIL", StringComparison.OrdinalIgnoreCase))
+            {
+                rule.Category = BinCategory.Fail;
+                rule.ColorHex = "#E53935";
+                rule.DisplayName = "Fail";
+            }
+            else continue;
+            rule.IncludeInStatistics = true;
+            rule.ExcludeFromYield = false;
+            rule.IsConfirmed = true;
+        }
+        if (document.Metadata.AdditionalHeaders.TryGetValue(WaferMapWriter.RulesHeader, out var savedRules))
+        {
+            var importedRules = JsonSerializer.Deserialize<List<BinRule>>(savedRules)
+                ?? throw new WaferMapParseException("Saved Bin rules are missing.");
+            var symbols = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var rule in importedRules)
+            {
+                if (rule is null || string.IsNullOrWhiteSpace(rule.Symbol)
+                    || rule.Symbol.Any(char.IsWhiteSpace) || !Enum.IsDefined(rule.Category)
+                    || !symbols.Add(rule.Symbol))
+                    throw new WaferMapParseException("Invalid saved Bin rule.");
+            }
+            // 保存规则优先于原客户分类；未包含的 Bin 仍沿用已有推断。
+            rules.ReplaceRules(rules.Rules.Values.Where(rule => !symbols.Contains(rule.Symbol)).Concat(importedRules).ToArray());
+        }
         CurrentFilePath = Path.GetFullPath(path);
         CurrentDocument = document;
         _selectedIndices = Array.Empty<int>();
@@ -250,9 +289,11 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
             throw new InvalidOperationException($"配置方案“{normalizedName}”已存在。");
         }
 
-        _settings.Profiles.Add(new WaferMapProfile { Name = normalizedName });
-        _settings.ActiveProfileName = normalizedName;
-        _settingsStore.Save(_settings);
+        PersistSettingsChange(() =>
+        {
+            _settings.Profiles.Add(new WaferMapProfile { Name = normalizedName });
+            _settings.ActiveProfileName = normalizedName;
+        });
         var serializationRulesChanged = RefreshFromActiveProfile();
         RaiseProfileProperties();
         return serializationRulesChanged;
@@ -268,9 +309,11 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
             throw new InvalidOperationException($"配置方案“{normalizedName}”已存在。");
         }
 
-        active.Name = normalizedName;
-        _settings.ActiveProfileName = normalizedName;
-        _settingsStore.Save(_settings);
+        PersistSettingsChange(() =>
+        {
+            active.Name = normalizedName;
+            _settings.ActiveProfileName = normalizedName;
+        });
         RaiseProfileProperties();
     }
 
@@ -283,9 +326,11 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
 
         var active = ActiveProfile();
         var index = _settings.Profiles.IndexOf(active);
-        _settings.Profiles.RemoveAt(index);
-        _settings.ActiveProfileName = _settings.Profiles[Math.Clamp(index, 0, _settings.Profiles.Count - 1)].Name;
-        _settingsStore.Save(_settings);
+        PersistSettingsChange(() =>
+        {
+            _settings.Profiles.RemoveAt(index);
+            _settings.ActiveProfileName = _settings.Profiles[Math.Clamp(index, 0, _settings.Profiles.Count - 1)].Name;
+        });
         var serializationRulesChanged = RefreshFromActiveProfile();
         RaiseProfileProperties();
         return serializationRulesChanged;
@@ -297,8 +342,10 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
 
         var profile = FindProfile(name)
             ?? throw new InvalidOperationException($"未找到配置方案“{name}”。");
-        _settings.ActiveProfileName = profile.Name;
-        _settingsStore.Save(_settings);
+        PersistSettingsChange(() =>
+        {
+            _settings.ActiveProfileName = profile.Name;
+        });
         var serializationRulesChanged = RefreshFromActiveProfile();
         RaiseProfileProperties();
         return serializationRulesChanged;
@@ -307,8 +354,10 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
     public void SaveProfile()
     {
         var profile = CreateCurrentProfile();
-        UpsertActiveProfile(profile);
-        _settingsStore.Save(_settings);
+        PersistSettingsChange(() =>
+        {
+            UpsertActiveProfile(profile);
+        });
         RaiseProfileProperties();
     }
 
@@ -322,9 +371,11 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
         profile.BinRules ??= new List<BinRule>();
         profile.Display ??= new DisplayOptions();
 
-        _settings.Profiles.Add(profile);
-        _settings.ActiveProfileName = profile.Name;
-        _settingsStore.Save(_settings);
+        PersistSettingsChange(() =>
+        {
+            _settings.Profiles.Add(profile);
+            _settings.ActiveProfileName = profile.Name;
+        });
         var serializationRulesChanged = RefreshFromActiveProfile();
         RaiseProfileProperties();
         return serializationRulesChanged;
@@ -345,8 +396,10 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
         }
 
         var serializationRulesChanged = HasSerializationRuleChanges(rules);
-        UpdateActiveProfileRules(rules);
-        _settingsStore.Save(_settings);
+        PersistSettingsChange(() =>
+        {
+            UpdateActiveProfileRules(rules);
+        });
         SetCurrentRules(rules);
         if (serializationRulesChanged)
         {
@@ -355,6 +408,31 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
 
         RaiseAllProperties();
         return serializationRulesChanged;
+    }
+
+    private void PersistSettingsChange(Action change)
+    {
+        var activeName = _settings.ActiveProfileName;
+        var profiles = _settings.Profiles.ToList();
+        var originals = profiles.Select(profile => (Profile: profile, profile.Name, profile.BinRules, profile.Display)).ToArray();
+        try
+        {
+            change();
+            _settingsStore.Save(_settings);
+        }
+        catch
+        {
+            // 写入失败时恢复原对象和列表，保留操作前尚未保存的编辑，并向调用方报告异常。
+            foreach (var original in originals)
+            {
+                original.Profile.Name = original.Name;
+                original.Profile.BinRules = original.BinRules;
+                original.Profile.Display = original.Display;
+            }
+            _settings.Profiles = profiles;
+            _settings.ActiveProfileName = activeName;
+            throw;
+        }
     }
 
     private bool RefreshFromActiveProfile()
@@ -378,7 +456,7 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
     }
 
     private bool HasSerializationRuleChanges(BinRuleSet candidate)
-        => CurrentDocument?.Format == WaferMapFormat.Classic &&
+        => CurrentDocument is not null &&
            !BinRuleSet.HasSameSerializationSemantics(CurrentRules, candidate);
 
     private void SetCurrentRules(BinRuleSet rules)

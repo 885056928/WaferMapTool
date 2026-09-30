@@ -9,7 +9,7 @@ namespace Main.ViewModels;
 /// </summary>
 internal sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 {
-    #region 依赖与操作状态
+    #region 属性
 
     private readonly IWaferMapSession _session;
     private readonly IUserDialogService _dialogs;
@@ -17,16 +17,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private readonly BackgroundExportOperation _exportOperation;
     private readonly OperationState _state = new();
     private bool _disposed;
-    #endregion
-
-    #region 子视图模型与界面状态
 
     public ConfigurationViewModel Configuration { get; }
     public EditingViewModel Editing { get; }
     public SearchViewModel Search { get; }
     public StatisticsViewModel Statistics { get; }
     public bool HasDocument => _session.CurrentDocument is not null;
-    // Confirmation is synchronous/modal; keep the editor enabled until its pending input is committed.
+    // 确认阶段仍需提交表格的待处理输入，因此此阶段保持编辑器可用。
     public bool IsInteractionEnabled => !_disposed && _state.Kind is OperationKind.Idle or OperationKind.Confirming;
     public string OperationStatusText => _state.Kind switch
     {
@@ -35,18 +32,20 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         OperationKind.Exporting => "正在导出，请稍候…",
         _ => !HasDocument ? "未打开文件" : _session.IsDirty ? "已修改，未保存" : "已保存"
     };
+
     #endregion
 
-    #region 界面命令
+    #region 命令
 
     public AsyncRelayCommand OpenCommand { get; }
     public AsyncRelayCommand SaveCommand { get; }
     public RelayCommand FitCommand { get; }
     public RelayCommand RotateCommand { get; }
     public RelayCommand ClearCommand { get; }
+
     #endregion
 
-    #region 初始化与导出扩展点
+    #region 方法
 
     public MainWindowViewModel(IWaferMapSession session, IUserDialogService dialogs, IEditCommitter edits,
         IWaferMapPresenter map, BackgroundExportOperation exportOperation)
@@ -72,9 +71,6 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     }
     partial void InitializeExportCommands();
     partial void RefreshExportCommands();
-    #endregion
-
-    #region 地图呈现与加载后同步
 
     private bool CanUseMap() => !_disposed && _state.IsIdle && HasDocument;
     private void ApplyPresentation()
@@ -97,9 +93,6 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         _session.SetSelection(Array.Empty<int>()); _map.SetSelection(Array.Empty<int>()); Search.Clear();
         Editing.Refresh(); Statistics.Refresh();
     }
-    #endregion
-
-    #region 会话、子视图模型与地图事件
 
     /// <summary>
     /// 仅影响序列化结果的规则变更才清除“已重算文件头”的显示标记。
@@ -131,9 +124,6 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private void OnViewport(object? sender, MapViewState view) => Statistics.UpdateViewport(view);
     private void OnSessionChanged(object? sender, PropertyChangedEventArgs e) { Statistics.Refresh(); RefreshState(); }
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e) => RefreshState();
-    #endregion
-
-    #region 命令状态与错误提示
 
     private void RefreshState()
     {
@@ -142,9 +132,6 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         RotateCommand.NotifyCanExecuteChanged(); ClearCommand.NotifyCanExecuteChanged(); RefreshExportCommands();
     }
     private void ShowError(string title, Exception error) => _dialogs.ShowError(title, error.Message);
-    #endregion
-
-    #region 释放事件订阅
 
     /// <summary>
     /// 解除共享会话和地图事件，并释放子视图模型；地图适配器由窗口负责释放。

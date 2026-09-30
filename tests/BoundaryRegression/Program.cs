@@ -97,6 +97,29 @@ try
         ParseError(() => new TextWaferMapParser().Parse(text), "limit");
         ParseError(() => new RowDataWaferMapParser().Parse(text), "limit");
     });
+    Test("Compact BCEQU map uses actual dimensions and retains declared dimensions", () =>
+    {
+        var map = new TextWaferMapParser().Parse("COLCT:172\nROWCT:131\nBCEQU:00\nRowData:....\nRowData:.11.\n");
+        Check(map.Width == 4 && map.Height == 2 && map.GetSymbol(1, 1) == "1", "Compact matrix lost");
+        Check(map.Metadata.AdditionalHeaders["SourceDeclaredDimensions"] == "172 x 131", "Declared size lost");
+        Check(map.Metadata.AdditionalHeaders.ContainsKey("ImportWarning"), "Missing mismatch warning");
+    });
+    Test("Compact BCEQU map rejects ragged rows", () =>
+        ParseError(() => new TextWaferMapParser().Parse("COLCT:4\nROWCT:2\nBCEQU:00\nRowData:....\nRowData:.1.\n"), "cells", 5));
+    Test("BCEQU does not split whitespace-delimited multi-character bins", () =>
+    {
+        var map = new TextWaferMapParser().Parse("COLCT:2\nROWCT:1\nBCEQU:00\nRowData:001 ___\n");
+        Check(map.GetSymbol(0, 0) == "001", "Multi-character bin was split");
+    });
+    Test("Named Row Data headers parse character cells and declared bin categories", () =>
+    {
+        var map = new TextWaferMapParser().Parse("Format Version:1.0\nColumn Count:4\nRow Count:2\nBinInformation:3, 1, PASS\nBinInformation:6, 1, PASS\nRow Data:....\nRow Data:.36.\n");
+        Check(map.Width == 4 && map.Height == 2 && map.GetSymbol(1, 1) == "3", "Wrong character matrix");
+        Check(map.Metadata.AdditionalHeaders["BinInformation3"] == "PASS", "Bin category lost");
+        Check(map.Metadata.AdditionalHeaders["BinInformation6"] == "PASS", "Repeated BinInformation lost");
+    });
+    Test("Named Row Data keeps strict dimensions", () =>
+        ParseError(() => new TextWaferMapParser().Parse("Column Count:4\nRow Count:1\nRow Data:...\n"), "cells", 3));
     foreach (var sample in args)
     {
         Test($"Sample {Path.GetFileName(sample)}", () =>

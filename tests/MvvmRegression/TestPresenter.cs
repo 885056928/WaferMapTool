@@ -13,9 +13,10 @@ internal sealed class TestPresenter : IWaferMapPresenter
     public int Centered { get; private set; } = -1;
     public IReadOnlyList<int> Matches { get; private set; } = Array.Empty<int>();
     public string? Highlight { get; private set; }
+    public DisplayOptions? Display { get; private set; }
     public void SetDocument(WaferMapDocument document, bool preserveViewport) { Document = document; Preserved = preserveViewport; }
     public void ApplyRules(BinRuleSet rules, BinCategoryVisibility visibility, string profileName) { }
-    public void ApplyDisplayOptions(DisplayOptions options) { }
+    public void ApplyDisplayOptions(DisplayOptions options) => Display = options.Clone();
     public void SetSelection(IReadOnlyList<int> indices) { }
     public void Select(params int[] indices) => SelectionChanged?.Invoke(this, indices);
     public void SetSearchMatches(IReadOnlyList<int> indices) => Matches = indices;

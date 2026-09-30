@@ -7,7 +7,7 @@ namespace WaferMap.ViewModels;
 /// </summary>
 public sealed class BinRuleViewModel : ObservableObject
 {
-    #region 规则字段
+    #region 属性
 
     private BinCategory _category;
     private string _displayName;
@@ -16,28 +16,6 @@ public sealed class BinRuleViewModel : ObservableObject
     private bool _includeInStatistics;
     private bool _excludeFromYield;
     private bool _isConfirmed;
-
-    #endregion
-
-    #region 从规则初始化
-
-    public BinRuleViewModel(BinRule rule)
-    {
-        ArgumentNullException.ThrowIfNull(rule);
-
-        Symbol = rule.Symbol;
-        _category = rule.Category;
-        _displayName = rule.DisplayName;
-        _colorHex = rule.ColorHex;
-        _isVisible = rule.IsVisible;
-        _includeInStatistics = rule.IncludeInStatistics;
-        _excludeFromYield = rule.ExcludeFromYield;
-        _isConfirmed = rule.IsConfirmed;
-    }
-
-    #endregion
-
-    #region 规则绑定属性
 
     public string Symbol { get; }
 
@@ -92,15 +70,25 @@ public sealed class BinRuleViewModel : ObservableObject
 
     public string StatusText => IsConfirmed ? "已确认" : "待确认";
 
-    #endregion
-
-    #region 变更通知
-
     public event EventHandler? Changed;
 
     #endregion
 
-    #region 转换为领域规则
+    #region 方法
+
+    public BinRuleViewModel(BinRule rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+
+        Symbol = rule.Symbol;
+        _category = rule.Category;
+        _displayName = rule.DisplayName;
+        _colorHex = rule.ColorHex;
+        _isVisible = rule.IsVisible;
+        _includeInStatistics = rule.IncludeInStatistics;
+        _excludeFromYield = rule.ExcludeFromYield;
+        _isConfirmed = rule.IsConfirmed;
+    }
 
     public BinRule ToRule() => new()
     {
