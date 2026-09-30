@@ -1,5 +1,5 @@
 namespace Main.Infrastructure;
-internal enum OperationKind { Idle, Confirming, Loading, Saving, Exporting }
+internal enum OperationKind { Idle, Confirming, Loading, Saving, Exporting, Picking }
 internal sealed class OperationState : ObservableObject
 {
     private OperationKind _kind;

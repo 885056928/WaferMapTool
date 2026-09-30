@@ -6,6 +6,19 @@ namespace MvvmRegression;
 internal static class PresenterTests
 {
     [Case("Presenter")]
+    public static void IncreasedZoomPreservesPointerAnchorAndStopsAtLimit()
+    {
+        var viewport = new WaferMap.Interaction.ViewportState { Zoom = 64, CenterX = 10, CenterY = 5 };
+        var anchor = viewport.ScreenToDisplay(100, 80, 800, 600);
+        viewport.ZoomAt(100, 80, 800, 600, 2);
+        Assert.That(viewport.Zoom == 128, "最大缩放应允许超过原有 64 倍");
+        var after = viewport.ScreenToDisplay(100, 80, 800, 600);
+        Assert.That(Math.Abs(anchor.X - after.X) < 1e-10 && Math.Abs(anchor.Y - after.Y) < 1e-10);
+        viewport.ZoomAt(100, 80, 800, 600, 2); Assert.That(viewport.Zoom == 128);
+        viewport.Fit(1, 1, 800, 600); Assert.That(viewport.Zoom == 128);
+    }
+
+    [Case("Presenter")]
     public static void MapsStateAndUnsubscribes()
     {
         var control = new WaferMapControl();

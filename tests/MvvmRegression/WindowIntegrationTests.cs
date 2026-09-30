@@ -7,6 +7,130 @@ using Main.ViewModels;
 namespace MvvmRegression;
 internal static class WindowIntegrationTests
 {
+    [Case("Selection")]
+    public static async Task RealControlMergesSelectionsAndInvertButtonUpdatesTheSameIndices()
+    {
+        using var f = new Fixture(); await f.Load("X:4\nY:1\n$ K $ K\n");
+        var window = new Main.MainWindow(f.Session, new Dialogs()) { ShowActivated = false, ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = -10000, Top = -10000 };
+        try
+        {
+            window.Show();
+            ((FrameworkElement)window.FindName("SidePanelRegion")).Visibility = Visibility.Visible;
+            var tabs = (TabControl)window.FindName("DetailsTabControl");
+            tabs.SelectedItem = tabs.Items.Cast<TabItem>().Single(tab => (string)tab.Header == "选区");
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var control = (WaferMap.Controls.WaferMapControl)window.FindName("MapControl");
+            var apply = control.GetType().GetMethod("ApplySelection", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            apply.Invoke(control, new object[] { new[] { 0 }, false, false });
+            apply.Invoke(control, new object[] { new[] { 2 }, true, false });
+            apply.Invoke(control, new object[] { new[] { 1,2 }, true, false });
+            Assert.That(control.SelectedIndices.SetEquals(new[] { 0,1,2 }) && f.Session.SelectedIndices.SequenceEqual(new[] { 0,1,2 }));
+            apply.Invoke(control, new object[] { new[] { 0 }, true, true });
+            Assert.That(control.SelectedIndices.SetEquals(new[] { 1,2 }));
+            var button = (Button)window.FindName("InvertSelectionButton");
+            Assert.That(button.IsEnabled); button.Command.Execute(null);
+            Assert.That(control.SelectedIndices.SetEquals(new[] { 0,3 }) && f.Session.SelectedIndices.SequenceEqual(new[] { 0,3 }));
+            var vm = (MainWindowViewModel)window.DataContext;
+            vm.Picking.StartCommand.Execute(null); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.That(!button.IsEnabled);
+            vm.Picking.EndCommand.Execute(null);
+        }
+        finally { window.Close(); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle); }
+    }
+
+    [Case("Window")]
+    public static async Task SettingsPinTogglesIconAndPreventsAutomaticHiding()
+    {
+        using var f = new Fixture();
+        var window = new Main.MainWindow(f.Session, new Dialogs()) { ShowActivated = false, ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = -10000, Top = -10000 };
+        try
+        {
+            window.Show(); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var vm = (MainWindowViewModel)window.DataContext;
+            var button = (Button)window.FindName("SidePanelPinButton");
+            var panel = (FrameworkElement)window.FindName("SidePanelRegion");
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var tick = typeof(Main.MainWindow).GetMethod("OnSidePanelHideTimerTick", flags)!;
+            var icon = (System.Windows.Shapes.Path)button.Content;
+            var pinGeometry = icon.Data;
+            Assert.That(!vm.IsSidePanelPinned && (string)button.ToolTip == "固定显示");
+            button.Command.Execute(null); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.That(vm.IsSidePanelPinned && panel.Visibility == Visibility.Visible && (string)button.ToolTip == "自动隐藏");
+            Assert.That(!ReferenceEquals(pinGeometry, icon.Data), "固定后应显示自动隐藏图标");
+            tick.Invoke(window, new object?[] { null, EventArgs.Empty });
+            Assert.That(panel.Visibility == Visibility.Visible, "固定显示不能被自动隐藏回调收起");
+            button.Command.Execute(null); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.That(!vm.IsSidePanelPinned && (string)button.ToolTip == "固定显示");
+            Assert.That(ReferenceEquals(pinGeometry, icon.Data), "恢复自动隐藏后应显示固定显示图标");
+            tick.Invoke(window, new object?[] { null, EventArgs.Empty });
+            Assert.That(panel.Visibility == Visibility.Collapsed);
+        }
+        finally { window.Close(); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle); }
+    }
+
+    [Case("Picking")]
+    public static async Task PickingBindingsKeepPauseAndEndEnabledInRealWindow()
+    {
+        using var f = new Fixture(); await f.Load("X:3\nY:2\n$ K $\n$ $ K\n");
+        var window = new Main.MainWindow(f.Session, new Dialogs()) { ShowActivated = false, ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = -10000, Top = -10000 };
+        var trace = new BindingErrors();
+        PresentationTraceSources.DataBindingSource.Listeners.Add(trace);
+        var oldLevel = PresentationTraceSources.DataBindingSource.Switch.Level;
+        PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Warning;
+        try
+        {
+            window.Show();
+            ((FrameworkElement)window.FindName("SidePanelRegion")).Visibility = Visibility.Visible;
+            var tabs = (TabControl)window.FindName("DetailsTabControl");
+            tabs.SelectedItem = tabs.Items.Cast<TabItem>().Single(tab => (string)tab.Header == "模拟挑料");
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var vm = (MainWindowViewModel)window.DataContext;
+            vm.RotateCommand.Execute(null);
+            Assert.That(vm.Picking.FirstCellText.Contains("原始 X: 0  Y: 1"), "真实窗口旋转后起点应采用显示左上");
+            vm.Configuration.InvertX = true;
+            Assert.That(vm.Picking.FirstCellText.Contains("原始 X: 0  Y: 0"), "镜像后预览应立即更新");
+            ((TextBox)window.FindName("PickingIntervalBox")).Text = "10000";
+            var start = (Button)window.FindName("StartPickingButton");
+            Assert.That(start.IsEnabled && vm.Picking.IntervalText == "10000");
+            start.Command.Execute(null);
+            vm.Picking.Advance(); vm.Picking.PauseCommand.Execute(null);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.That(((Grid)window.Content).IsEnabled && !start.IsEnabled);
+            Assert.That(((Button)window.FindName("ResumePickingButton")).IsEnabled && ((Button)window.FindName("EndPickingButton")).IsEnabled);
+            Assert.That(!((Button)window.FindName("ResetPickingButton")).IsEnabled, "暂停期间不能重置本轮");
+            Assert.That(!((ComboBox)window.FindName("PickingAxisBox")).IsEnabled && !((TextBox)window.FindName("SearchBox")).IsEnabled);
+            Assert.That(!((DataGrid)window.FindName("RulesGrid")).IsEnabled && !((CheckBox)window.FindName("ShowGridCheckBox")).IsEnabled,
+                "模拟期间规则和显示输入必须锁定，不能只禁用命令按钮");
+            Assert.That(((TextBlock)window.FindName("PickingStatusText")).Text == "已暂停");
+            window.Close(); Assert.That(window.IsVisible && vm.Picking.IsActive);
+            if (Environment.GetEnvironmentVariable("WAFERMAP_PICKING_PREVIEW") is { Length: > 0 } preview)
+            {
+                var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                bitmap.Render(window);
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+                using var stream = File.Create(preview); encoder.Save(stream);
+            }
+            Assert.That(trace.Messages.Count == 0, string.Join(Environment.NewLine, trace.Messages));
+            vm.Picking.EndCommand.Execute(null);
+            var reset = (Button)window.FindName("ResetPickingButton");
+            Assert.That(reset.IsEnabled);
+            reset.Command.Execute(null);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.That(vm.Picking.PickedCount == 0 && ((TextBlock)window.FindName("PickingStatusText")).Text == "待开始");
+        }
+        finally
+        {
+            ((MainWindowViewModel)window.DataContext).Picking.EndCommand.Execute(null);
+            window.Close(); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            PresentationTraceSources.DataBindingSource.Listeners.Remove(trace);
+            PresentationTraceSources.DataBindingSource.Switch.Level = oldLevel;
+        }
+    }
+
     public static async Task SampleStartupAndClose(string path)
     {
         using var f = new Fixture(); var dialogs = new Dialogs();

@@ -59,3 +59,20 @@ The MVVM migration preserves these visual tokens, layout, and control sizing. XA
 Opening, saving, and exporting share one operation state. Commands reject overlap; the content surface disables during asynchronous work and the status bar describes the active operation. Confirmation keeps the grid available long enough to commit pending edits before a modal prompt. Closing is deferred until the view model accepts it.
 
 Editable rule rows keep stable bound instances while live session rules refresh, so typing does not replace the active editor. New document loads reset the viewport; edits to the current document preserve it. The map presenter is the only view model boundary to the rendering control and releases its event subscriptions when the window closes.
+
+## 模拟挑料
+
+依据 docs/superpowers/specs/2026-09-30-picking-simulation-design.md：当前显示坐标下的蛇形扫描（包含旋转及镜像），多 Bin 勾选，默认 Pass，独立模拟标记。控制页签按方向、目标 Bin、节拍、起点、当前坐标、进度和操作按钮顺序呈现。
+
+规则：运行与暂停期间锁定其他修改操作，控制按钮继续可用；面板不得因自动隐藏而移走运行控制。当前待挑芯片用白色边框，已挑芯片用深色覆盖及交叉线，不能仅依赖颜色区分。
+
+校验：间隔 20～10000 毫秒、无地图或无合格芯片时给出就地文字并禁用开始；暂停保留进度；结束可重开。使用现有按钮焦点、禁用样式与滚动布局，不重设全局窗口几何。
+
+验证：真实 WPF 窗口绑定及忙碌控制测试，覆盖暂停、结束、方案/文件恢复；可通过 WAFERMAP_PICKING_PREVIEW 环境变量保存测试窗口的 PNG 用于视觉检查。
+
+设置面板默认自动隐藏，左侧顶部按钮显示“固定显示”图标及提示；固定后图标切换为“自动隐藏”。该临时界面状态由主 ViewModel 管理，计时、鼠标和收起行为由视图处理，不改变配置持久化格式。固定模式和模拟期间不自动收起，手动收起仍可用。
+
+选区操作：普通单击替换；Ctrl＋单击切换单颗选中；Ctrl＋拖动累积区域（重叠去重）。选区页提供整图反选，包含空位；显示方向和视口不改变反选范围。模拟期间禁止反选，选区高亮、统计与批量编辑索引必须同步。
+# 模拟挑料自定义首颗
+
+在地图上单选一颗符合已勾选 Bin 的芯片，点击“设选中芯片为首颗”。本轮仅执行当前显示扫描路径从该芯片开始的后缀，前面的芯片不参与，总数和进度以本轮路径为准。“恢复自动起点”恢复原有扫描起点。旋转、镜像保留同一实际芯片作为起点；重置保留起点，更换地图清除起点。起点被 Bin 条件排除时明确提示并阻止开始，运行和暂停时不可修改起点。

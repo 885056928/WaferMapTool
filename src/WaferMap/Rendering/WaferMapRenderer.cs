@@ -65,7 +65,10 @@ public sealed class WaferMapRenderer
         int logicalViewportWidth,
         int logicalViewportHeight,
         string? highlightedSymbol = null,
-        BinCategoryVisibility? categoryVisibility = null)
+        BinCategoryVisibility? categoryVisibility = null,
+        IReadOnlyDictionary<int, int>? pickingOrder = null,
+        int pickedCount = 0,
+        int? pickingCurrent = null)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(document);
@@ -130,7 +133,10 @@ public sealed class WaferMapRenderer
                 searchMatches,
                 hoveredIndex,
                 highlightedSymbol,
-                visibleBounds);
+                visibleBounds,
+                pickingOrder,
+                pickedCount,
+                pickingCurrent);
 
             if (options.ShowFlat)
             {
@@ -245,7 +251,10 @@ public sealed class WaferMapRenderer
         IReadOnlySet<int> searchMatches,
         int hoveredIndex,
         string? highlightedSymbol,
-        SKRectI visibleBounds)
+        SKRectI visibleBounds,
+        IReadOnlyDictionary<int, int>? pickingOrder,
+        int pickedCount,
+        int? pickingCurrent)
     {
         var noDieFallback = ParseColor(options.NoDieColor, DefaultNoDieColor);
         var gap = (float)Math.Clamp(options.CellGap, 0, 0.95);
@@ -266,9 +275,11 @@ public sealed class WaferMapRenderer
                 var cellIndex = document.GetCellIndex(original.X, original.Y);
                 var symbol = document.Symbols[document.GetSymbolId(original.X, original.Y)];
                 var rule = rules.GetRule(symbol);
-                if (!rule.IsVisible ||
+                var picked = pickingOrder is not null && pickingOrder.TryGetValue(cellIndex, out var order) && order < pickedCount;
+                var current = cellIndex == pickingCurrent;
+                if (!picked && !current && (!rule.IsVisible ||
                     !categoryVisibility.IsVisible(rule.Category) ||
-                    (rule.Category == BinCategory.NoDie && !options.ShowNoDieCells))
+                    (rule.Category == BinCategory.NoDie && !options.ShowNoDieCells)))
                 {
                     continue;
                 }
@@ -310,6 +321,15 @@ public sealed class WaferMapRenderer
                 {
                     canvas.DrawRect(rect, _hoverPaint);
                 }
+                // 模拟覆盖独立于 Bin、选区及搜索；普通导出未传入此状态。
+                if (picked)
+                {
+                    _fillPaint.Color = new SKColor(0, 0, 0, 135);
+                    canvas.DrawRect(rect, _fillPaint);
+                    canvas.DrawLine(rect.Left, rect.Top, rect.Right, rect.Bottom, _searchPaint);
+                    canvas.DrawLine(rect.Right, rect.Top, rect.Left, rect.Bottom, _searchPaint);
+                }
+                if (current) canvas.DrawRect(rect, _hoverPaint);
             }
         }
     }

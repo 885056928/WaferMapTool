@@ -17,7 +17,8 @@ public static class WaferMapPointerGesture
         int clickCount,
         bool controlPressed)
     {
-        if (button == MouseButton.Left && clickCount >= 2)
+        // Ctrl 连续点击属于多点增选，不能因双击计数而改为适应窗口。
+        if (button == MouseButton.Left && clickCount >= 2 && !controlPressed)
         {
             return WaferMapPointerAction.FitToView;
         }

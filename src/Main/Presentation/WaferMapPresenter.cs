@@ -33,6 +33,9 @@ internal sealed class WaferMapPresenter : IWaferMapPresenter
     public void SetSelection(IReadOnlyList<int> indices) { Verify(); _control.SelectedIndices = indices.ToHashSet(); }
     public void SetSearchMatches(IReadOnlyList<int> indices) { Verify(); _control.SearchMatches = indices.ToHashSet(); }
     public void SetHighlightedSymbol(string? symbol) { Verify(); _control.HighlightedSymbol = symbol; }
+    public void BeginPicking(IReadOnlyList<int> path) { Verify(); _control.BeginPicking(path); }
+    public void UpdatePicking(int pickedCount, int? currentIndex) { Verify(); _control.UpdatePicking(pickedCount, currentIndex); }
+    public void ClearPicking() { Verify(); _control.ClearPicking(); }
     public void Fit() { Verify(); _control.FitToView(); }
     public void Rotate() { Verify(); _control.RotateClockwise(); }
     public void CenterOnCell(int index) { Verify(); _control.CenterOnCell(index); }

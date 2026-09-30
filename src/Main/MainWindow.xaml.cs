@@ -23,6 +23,7 @@ public partial class MainWindow : Window
         _presenter = new(MapControl);
         _viewModel = new(session, dialogs, new WpfEditCommitter(RulesGrid), _presenter, new());
         DataContext = _viewModel;
+        _viewModel.PropertyChanged += OnSidePanelModeChanged;
         MapControl.Cursor = Cursors.SizeAll;
         _sidePanelHideTimer.Tick += OnSidePanelHideTimerTick;
         Closing += OnClosing;
@@ -51,6 +52,7 @@ public partial class MainWindow : Window
         _sidePanelHideTimer.Tick -= OnSidePanelHideTimerTick;
         Closing -= OnClosing;
         Closed -= OnClosed;
+        _viewModel.PropertyChanged -= OnSidePanelModeChanged;
         _viewModel.Dispose();
         _presenter.Dispose();
     }
@@ -101,14 +103,25 @@ public partial class MainWindow : Window
         if (SidePanelToggleButton.IsChecked == true) OpenSidePanel(); else CloseSidePanel();
     }
     private void OnSidePanelCloseClick(object sender, RoutedEventArgs e) => CloseSidePanel();
+    private void OnSidePanelModeChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MainWindowViewModel.IsSidePanelPinned)) return;
+        _sidePanelHideTimer.Stop();
+        if (_viewModel.IsSidePanelPinned) OpenSidePanel();
+        else if (SidePanelRegion.Visibility == Visibility.Visible && !SidePanelRegion.IsMouseOver && !_viewModel.Picking.IsActive)
+            _sidePanelHideTimer.Start();
+    }
     private void OnSidePanelMouseEnter(object sender, MouseEventArgs e) => _sidePanelHideTimer.Stop();
     private void OnSidePanelMouseLeave(object sender, MouseEventArgs e)
     {
         _sidePanelHideTimer.Stop();
-        if (SidePanelRegion.Visibility == Visibility.Visible) _sidePanelHideTimer.Start();
+        // 模拟控制位于面板内，运行或暂停时保持面板可见以便立即结束。
+        if (SidePanelRegion.Visibility == Visibility.Visible && !_viewModel.IsSidePanelPinned && !_viewModel.Picking.IsActive) _sidePanelHideTimer.Start();
     }
     private void OnSidePanelHideTimerTick(object? sender, EventArgs e)
     {
+        // 固定模式和模拟期间都不自动收起，保持操作入口可用。
+        if (_viewModel.IsSidePanelPinned || _viewModel.Picking.IsActive) { _sidePanelHideTimer.Stop(); return; }
         _sidePanelHideTimer.Stop();
         if (!SidePanelRegion.IsMouseOver) CloseSidePanel();
     }

@@ -39,6 +39,29 @@ public sealed class WaferMapControl : SKElement
     private Point _selectionEnd;
     private int? _lastHoveredIndex;
     private bool _renderPending;
+    private readonly Dictionary<int, int> _pickingOrder = new();
+    private int _pickedCount;
+    private int? _pickingCurrent;
+
+    /// <summary>一次记录索引顺序，节拍更新仅改变计数，避免复制所有已挑位置。</summary>
+    public void BeginPicking(IReadOnlyList<int> path)
+    {
+        VerifyAccess();
+        ArgumentNullException.ThrowIfNull(path);
+        _pickingOrder.Clear();
+        for (var order = 0; order < path.Count; order++) _pickingOrder.Add(path[order], order);
+        _pickedCount = 0; _pickingCurrent = null; RequestRender();
+    }
+    public void UpdatePicking(int pickedCount, int? currentIndex)
+    {
+        VerifyAccess();
+        if (pickedCount < 0 || pickedCount > _pickingOrder.Count) throw new ArgumentOutOfRangeException(nameof(pickedCount));
+        _pickedCount = pickedCount; _pickingCurrent = currentIndex; RequestRender();
+    }
+    public void ClearPicking()
+    {
+        VerifyAccess(); _pickingOrder.Clear(); _pickedCount = 0; _pickingCurrent = null; RequestRender();
+    }
     private readonly TextBlock _cellToolTipText = new()
     {
         FontFamily = new FontFamily("Microsoft YaHei UI"),
@@ -354,7 +377,10 @@ public sealed class WaferMapControl : SKElement
                 viewportWidth,
                 viewportHeight,
                 HighlightedSymbol,
-                CategoryVisibility);
+                CategoryVisibility,
+                _pickingOrder,
+                _pickedCount,
+                _pickingCurrent);
 
             if (_isSelecting)
             {
@@ -551,17 +577,19 @@ public sealed class WaferMapControl : SKElement
                     _selectionEnd.Y,
                     _logicalViewportWidth,
                     _logicalViewportHeight);
-            ApplySelection(indices);
+            ApplySelection(indices, additive: true, toggle: clickedWithoutMoving);
         }
     }
 
     private IReadOnlyList<int> GetSingleSelection(Point position)
         => HitTestIndex(position) is { } index ? new[] { index } : Array.Empty<int>();
 
-    private void ApplySelection(IReadOnlyList<int> indices)
+    private void ApplySelection(IReadOnlyList<int> indices, bool additive = false, bool toggle = false)
     {
-        SelectedIndices = new HashSet<int>(indices);
-        SelectionChanged?.Invoke(this, new SelectionChangedEventArgs(indices));
+        // Ctrl 框选叠加区域，Ctrl 单击切换单颗；普通单击仍替换选区。
+        var selected = additive ? SelectionService.Combine(SelectedIndices, indices, toggle) : indices;
+        SelectedIndices = selected.ToHashSet();
+        SelectionChanged?.Invoke(this, new SelectionChangedEventArgs(selected));
         RequestRender();
     }
 

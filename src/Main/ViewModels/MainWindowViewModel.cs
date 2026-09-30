@@ -17,19 +17,24 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private readonly BackgroundExportOperation _exportOperation;
     private readonly OperationState _state = new();
     private bool _disposed;
+    private bool _isSidePanelPinned;
+    public bool IsSidePanelPinned { get => _isSidePanelPinned; private set => SetProperty(ref _isSidePanelPinned, value); }
 
     public ConfigurationViewModel Configuration { get; }
     public EditingViewModel Editing { get; }
     public SearchViewModel Search { get; }
     public StatisticsViewModel Statistics { get; }
+    public PickingSimulationViewModel Picking { get; }
     public bool HasDocument => _session.CurrentDocument is not null;
     // 确认阶段仍需提交表格的待处理输入，因此此阶段保持编辑器可用。
-    public bool IsInteractionEnabled => !_disposed && _state.Kind is OperationKind.Idle or OperationKind.Confirming;
+    public bool IsInteractionEnabled => !_disposed && _state.Kind is OperationKind.Idle or OperationKind.Confirming or OperationKind.Picking;
+    public bool IsEditingEnabled => !_disposed && _state.Kind is OperationKind.Idle or OperationKind.Confirming;
     public string OperationStatusText => _state.Kind switch
     {
         OperationKind.Loading => "正在打开，请稍候…",
         OperationKind.Saving => "正在保存，请稍候…",
         OperationKind.Exporting => "正在导出，请稍候…",
+        OperationKind.Picking => "模拟挑料中（可暂停或结束）",
         _ => !HasDocument ? "未打开文件" : _session.IsDirty ? "已修改，未保存" : "已保存"
     };
 
@@ -42,6 +47,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     public RelayCommand FitCommand { get; }
     public RelayCommand RotateCommand { get; }
     public RelayCommand ClearCommand { get; }
+    public RelayCommand InvertSelectionCommand { get; }
+    public RelayCommand ToggleSidePanelPinCommand { get; }
 
     #endregion
 
@@ -55,10 +62,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         Editing = new(session, _state, dialogs);
         Search = new(session, _state, map);
         Statistics = new(session);
+        Picking = new(session, _state, map, dialogs, Configuration.CommitRules);
         OpenCommand = new(OpenDialogAsync, () => !_disposed && _state.IsIdle, e => ShowError("打开文件失败", e));
         SaveCommand = new(SaveAsync, () => !_disposed && _state.IsIdle && _session.CanSave, e => ShowError("保存失败", e));
         FitCommand = new(map.Fit, CanUseMap); RotateCommand = new(map.Rotate, CanUseMap);
         ClearCommand = new(ClearSelectionAndSearch, () => !_disposed && _state.IsIdle);
+        InvertSelectionCommand = new(InvertSelection, CanUseMap);
+        ToggleSidePanelPinCommand = new(() => IsSidePanelPinned = !IsSidePanelPinned, () => IsInteractionEnabled);
         _session.PropertyChanged += OnSessionChanged; _state.PropertyChanged += OnStateChanged;
         Configuration.RulesApplied += OnRulesApplied;
         Configuration.DisplayChanged += OnDisplayChanged;
@@ -93,6 +103,15 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         _session.SetSelection(Array.Empty<int>()); _map.SetSelection(Array.Empty<int>()); Search.Clear();
         Editing.Refresh(); Statistics.Refresh();
     }
+    private void InvertSelection()
+    {
+        if (_session.CurrentDocument is not { } document) return;
+        // 反选以整张地图单元格为范围，沿用框选包含空位的语义，不依赖当前视口和显示方向。
+        var selected = _session.SelectedIndices.ToHashSet();
+        var inverse = Enumerable.Range(0, document.CellCount).Where(index => !selected.Contains(index)).ToArray();
+        _session.SetSelection(inverse); _map.SetSelection(inverse);
+        Editing.Refresh(); Statistics.Refresh();
+    }
 
     /// <summary>
     /// 仅影响序列化结果的规则变更才清除“已重算文件头”的显示标记。
@@ -103,7 +122,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         _map.ApplyRules(_session.CurrentRules, _session.CategoryVisibility, _session.ActiveProfileName);
         Editing.Refresh(); Statistics.Refresh(); RefreshState();
     }
-    private void OnDisplayChanged(object? sender, EventArgs e) => ApplyPresentation();
+    private void OnDisplayChanged(object? sender, EventArgs e)
+    {
+        ApplyPresentation(); Picking.RefreshDisplay();
+    }
     private void OnCategoriesChanged(object? sender, EventArgs e)
     {
         _map.ApplyRules(_session.CurrentRules, _session.CategoryVisibility, _session.ActiveProfileName);
@@ -117,19 +139,30 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     }
     private void OnSelection(object? sender, IReadOnlyList<int> indices)
     {
+        if (Picking.IsActive)
+        {
+            // 模拟仍允许平移和缩放；忽略点击/框选时也恢复视图，避免后续编辑使用不同选区。
+            _map.SetSelection(_session.SelectedIndices);
+            return;
+        }
         if (!_state.IsIdle) return;
         _session.SetSelection(indices); _map.SetSelection(indices); Editing.Refresh(); Statistics.Refresh();
     }
     private void OnHover(object? sender, CellHoverInfo info) => Statistics.UpdateHover(info);
-    private void OnViewport(object? sender, MapViewState view) => Statistics.UpdateViewport(view);
+    private void OnViewport(object? sender, MapViewState view)
+    {
+        Statistics.UpdateViewport(view); Picking.RefreshDisplay();
+    }
     private void OnSessionChanged(object? sender, PropertyChangedEventArgs e) { Statistics.Refresh(); RefreshState(); }
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e) => RefreshState();
 
     private void RefreshState()
     {
-        RaisePropertyChanged(nameof(HasDocument)); RaisePropertyChanged(nameof(IsInteractionEnabled)); RaisePropertyChanged(nameof(OperationStatusText));
+        RaisePropertyChanged(nameof(HasDocument)); RaisePropertyChanged(nameof(IsInteractionEnabled)); RaisePropertyChanged(nameof(IsEditingEnabled)); RaisePropertyChanged(nameof(OperationStatusText));
         OpenCommand.NotifyCanExecuteChanged(); SaveCommand.NotifyCanExecuteChanged(); FitCommand.NotifyCanExecuteChanged();
         RotateCommand.NotifyCanExecuteChanged(); ClearCommand.NotifyCanExecuteChanged(); RefreshExportCommands();
+        InvertSelectionCommand.NotifyCanExecuteChanged();
+        ToggleSidePanelPinCommand.NotifyCanExecuteChanged();
     }
     private void ShowError(string title, Exception error) => _dialogs.ShowError(title, error.Message);
 
@@ -144,7 +177,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         Configuration.RulesApplied -= OnRulesApplied; Configuration.DisplayChanged -= OnDisplayChanged;
         Configuration.CategoryVisibilityChanged -= OnCategoriesChanged; Editing.DocumentEdited -= OnDocumentEdited;
         _map.SelectionChanged -= OnSelection; _map.CellHovered -= OnHover; _map.ViewportChanged -= OnViewport;
-        Configuration.Dispose(); Editing.Dispose(); Search.Dispose();
+        Picking.Dispose(); Configuration.Dispose(); Editing.Dispose(); Search.Dispose();
         RefreshState();
     }
 

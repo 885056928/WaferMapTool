@@ -90,6 +90,11 @@ internal sealed partial class MainWindowViewModel
     public async Task<bool> RequestCloseAsync()
     {
         if (_disposed) return true;
+        if (Picking.IsActive)
+        {
+            _dialogs.ShowInformation("模拟挑料尚未结束", "请先结束模拟挑料，再关闭窗口。");
+            return false;
+        }
         using var lease = _state.TryEnter(OperationKind.Confirming);
         if (lease is null) return false;
         try { return Configuration.CommitRules() && await ConfirmUnsavedCoreAsync(); }

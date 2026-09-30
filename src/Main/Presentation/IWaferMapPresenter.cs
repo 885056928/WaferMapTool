@@ -13,6 +13,9 @@ internal interface IWaferMapPresenter : IDisposable
     void SetSelection(IReadOnlyList<int> indices);
     void SetSearchMatches(IReadOnlyList<int> indices);
     void SetHighlightedSymbol(string? symbol);
+    void BeginPicking(IReadOnlyList<int> path);
+    void UpdatePicking(int pickedCount, int? currentIndex);
+    void ClearPicking();
     void Fit();
     void Rotate();
     void CenterOnCell(int index);

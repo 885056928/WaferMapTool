@@ -1,0 +1,237 @@
+using System.ComponentModel;
+using System.Windows.Threading;
+using Main.Infrastructure;
+using Main.Presentation;
+using Main.Services;
+using WaferMap.Abstractions;
+using WaferMap.Models;
+using WaferMap.Services;
+using WaferMap.Interaction;
+namespace Main.ViewModels;
+
+/// <summary>管理 UI 线程上的模拟节拍和本轮路径；进度独立于地图内容和搜索状态。</summary>
+internal sealed class PickingSimulationViewModel : ObservableObject, IDisposable
+{
+    #region 属性
+    private readonly IWaferMapSession _session;
+    private readonly OperationState _state;
+    private readonly IWaferMapPresenter _map;
+    private readonly IUserDialogService _dialogs;
+    private readonly Func<bool> _commitRules;
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
+    private IDisposable? _lease;
+    private WaferMapDocument? _source;
+    private IReadOnlyList<int> _path = Array.Empty<int>();
+    private PickingAxis _axis;
+    private PickingCorner _corner;
+    private string _intervalText = "200";
+    private string _status = "待开始";
+    private int _picked;
+    private int? _manualFirst;
+    private bool _autoCenter = true;
+    private bool _disposed;
+    private RotationAngle _pathRotation;
+    private bool _pathInvertX, _pathInvertY;
+    public IReadOnlyList<PickingBinChoice> Bins { get; private set; } = Array.Empty<PickingBinChoice>();
+    public PickingAxis Axis { get => _axis; set { if (CanConfigure && SetProperty(ref _axis, value)) Preview(true); } }
+    public PickingCorner Corner { get => _corner; set { if (CanConfigure && SetProperty(ref _corner, value)) Preview(true); } }
+    public int AxisIndex { get => (int)Axis; set { if (value is >= 0 and <= 1) Axis = (PickingAxis)value; } }
+    public int CornerIndex { get => (int)Corner; set { if (value is >= 0 and <= 3) Corner = (PickingCorner)value; } }
+    public string IntervalText { get => _intervalText; set { if (CanConfigure && SetProperty(ref _intervalText, value)) Notify(); } }
+    /// <summary>只控制视野跟随，不改变路径和进度；运行或暂停时均可切换。</summary>
+    public bool AutoCenter
+    {
+        get => _autoCenter;
+        set
+        {
+            if (_disposed || !SetProperty(ref _autoCenter, value)) return;
+            // 重新启用时立即定位当前待挑芯片，暂停期间也不必等待下一次节拍。
+            if (value && IsActive && _picked < _path.Count) _map.CenterOnCell(_path[_picked]);
+        }
+    }
+    public bool IsActive => _lease is not null;
+    public bool CanConfigure => !_disposed && _state.IsIdle;
+    public int TotalCount => _path.Count;
+    public int PickedCount => _picked;
+    public int RemainingCount => TotalCount - PickedCount;
+    public double Progress => TotalCount == 0 ? 0 : 100d * PickedCount / TotalCount;
+    public string StatusText => _status;
+    public string CountsText => $"已挑 {PickedCount:N0} / 总计 {TotalCount:N0}，剩余 {RemainingCount:N0}";
+    public string FirstCellText => _path.Count > 0 ? Describe(_path[0]) : "无可挑芯片";
+    public string FirstModeText => _manualFirst is null ? "自动起点" : "自定义起点（仅挑此位置及后续芯片）";
+    public string CurrentCellText => IsActive && _picked < _path.Count ? Describe(_path[_picked]) : "无待挑芯片";
+    public string ValidationText => _session.CurrentDocument is null ? "请先打开地图。"
+        : !TryInterval(out _) ? "模拟间隔必须为 20～10000 毫秒的整数。"
+        : _manualFirst is not null && _path.Count == 0 ? "设置的首颗不在当前勾选的 Bin 中，请重新设置或恢复自动起点。"
+        : _path.Count == 0 ? "请勾选至少一个有芯片的 Bin（无芯片位置不参与）。" : "";
+    #endregion
+
+    #region 命令
+    public RelayCommand StartCommand { get; }
+    public RelayCommand PauseCommand { get; }
+    public RelayCommand ResumeCommand { get; }
+    public RelayCommand EndCommand { get; }
+    public RelayCommand ResetCommand { get; }
+    public RelayCommand SetFirstCellCommand { get; }
+    public RelayCommand UseAutomaticFirstCommand { get; }
+    #endregion
+
+    #region 方法
+    public PickingSimulationViewModel(IWaferMapSession session, OperationState state, IWaferMapPresenter map,
+        IUserDialogService dialogs, Func<bool> commitRules)
+    {
+        _session = session; _state = state; _map = map; _dialogs = dialogs; _commitRules = commitRules;
+        StartCommand = new(Start, () => CanConfigure && ValidationText.Length == 0);
+        PauseCommand = new(() => { _timer.Stop(); _status = "已暂停"; Notify(); }, () => !_disposed && IsActive && _status == "运行中");
+        ResumeCommand = new(() => { _status = "运行中"; _timer.Start(); Notify(); }, () => !_disposed && IsActive && _status == "已暂停");
+        EndCommand = new(() => Finish("已结束"), () => !_disposed && IsActive);
+        // 复用新一轮预览的清理流程，只重置模拟覆盖与进度，不修改 Bin 或扫描设置。
+        ResetCommand = new(() => Preview(true), () => CanConfigure && _source is not null);
+        SetFirstCellCommand = new(() => { _manualFirst = _session.SelectedIndices[0]; Preview(true); }, CanSetFirstCell);
+        UseAutomaticFirstCommand = new(() => { _manualFirst = null; Preview(true); }, () => CanConfigure && _manualFirst is not null);
+        _timer.Tick += OnTick; _session.PropertyChanged += OnSessionChanged; _state.PropertyChanged += OnStateChanged;
+        RefreshBins();
+    }
+
+    private bool TryInterval(out int interval) => int.TryParse(IntervalText, out interval) && interval is >= 20 and <= 10000;
+    private bool CanSetFirstCell()
+    {
+        if (!CanConfigure || _source is null || _session.SelectedIndices.Count != 1) return false;
+        var index = _session.SelectedIndices[0];
+        var symbol = _source.Symbols[_source.CellSymbolIds.Span[index]];
+        return Bins.Any(bin => bin.IsSelected && bin.Symbol == symbol);
+    }
+    private string Describe(int index)
+    {
+        if (_source is null) return "";
+        var x = index % _source.Width;
+        var y = index / _source.Width;
+        var display = RotationMath.ToDisplay(x, y, _source.Width, _source.Height, _pathRotation, _pathInvertX, _pathInvertY);
+        return $"显示 X: {display.X}  Y: {display.Y}  | 原始 X: {x}  Y: {y}  Bin: {_source.Symbols[_source.CellSymbolIds.Span[index]]}";
+    }
+
+    /// <summary>方向变换后重算预览；平移和缩放不改变扫描顺序，不清除结束进度。</summary>
+    public void RefreshDisplay()
+    {
+        if (_disposed || IsActive) return;
+        var view = _map.CaptureViewState();
+        if (view.Rotation != _pathRotation || view.InvertX != _pathInvertX || view.InvertY != _pathInvertY) Preview(true);
+    }
+
+    private void Start()
+    {
+        var lease = _state.TryEnter(OperationKind.Confirming);
+        if (lease is null) return;
+        try
+        {
+            if (!_commitRules()) return;
+            Preview(true);
+            if (ValidationText.Length != 0 || !TryInterval(out var interval)) return;
+            _lease = lease; lease = null;
+            _picked = 0; _status = "运行中";
+            _state.SetPhase(OperationKind.Picking);
+            _map.BeginPicking(_path);
+            _map.UpdatePicking(0, _path[0]);
+            if (AutoCenter) _map.CenterOnCell(_path[0]);
+            _timer.Interval = TimeSpan.FromMilliseconds(interval);
+            _timer.Start(); Notify();
+        }
+        catch (Exception error)
+        {
+            Finish("已结束"); _dialogs.ShowError("模拟挑料失败", error.Message);
+        }
+        finally { lease?.Dispose(); }
+    }
+
+    /// <summary>一次节拍只完成一颗；暂停后不推进，不补发 UI 繁忙时错过的节拍。</summary>
+    internal void Advance()
+    {
+        if (_disposed || !IsActive || _status != "运行中") return;
+        _picked++;
+        var next = _picked < _path.Count ? _path[_picked] : (int?)null;
+        _map.UpdatePicking(_picked, next);
+        if (next is { } index) { if (AutoCenter) _map.CenterOnCell(index); }
+        else { Finish("已完成"); return; }
+        Notify();
+    }
+
+    private void OnTick(object? sender, EventArgs e)
+    {
+        try { Advance(); }
+        catch (Exception error) { Finish("已结束"); _dialogs.ShowError("模拟挑料失败", error.Message); }
+    }
+
+    private void Finish(string status)
+    {
+        _timer.Stop(); _status = status;
+        var lease = _lease; _lease = null;
+        lease?.Dispose(); Notify();
+    }
+
+    private void OnBinChanged(object? sender, PropertyChangedEventArgs e) { if (!IsActive) Preview(true); }
+    private void OnStateChanged(object? sender, PropertyChangedEventArgs e) => Notify();
+    private void OnSessionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // 文档通知早于其规则发布，等待规则行更新后再采用该文件的最终 Pass 定义。
+        if (!IsActive && e.PropertyName == nameof(IWaferMapSession.RuleRows)) RefreshBins();
+        if (e.PropertyName == nameof(IWaferMapSession.SelectionStatistics)) SetFirstCellCommand.NotifyCanExecuteChanged();
+    }
+
+    private void RefreshBins()
+    {
+        var changedDocument = !ReferenceEquals(_source, _session.CurrentDocument);
+        var selected = Bins.Where(bin => bin.IsSelected).Select(bin => bin.Symbol).ToHashSet(StringComparer.Ordinal);
+        foreach (var bin in Bins) bin.PropertyChanged -= OnBinChanged;
+        _source = _session.CurrentDocument;
+        Bins = (_source?.Symbols ?? Array.Empty<string>()).Select(symbol => _session.CurrentRules.GetRule(symbol))
+            .Where(rule => rule.Category != BinCategory.NoDie).OrderBy(rule => rule.Symbol, StringComparer.Ordinal)
+            .Select(rule => new PickingBinChoice(rule.Symbol, $"{rule.Symbol} | {rule.Category} | {rule.DisplayName}",
+                changedDocument ? rule.Category == BinCategory.Pass : selected.Contains(rule.Symbol))).ToArray();
+        foreach (var bin in Bins) bin.PropertyChanged += OnBinChanged;
+        if (changedDocument) { _manualFirst = null; _map.ClearPicking(); _picked = 0; _status = "待开始"; }
+        RaisePropertyChanged(nameof(Bins)); Preview(changedDocument);
+    }
+
+    private void Preview(bool reset = false)
+    {
+        if (IsActive) return;
+        var view = _map.CaptureViewState();
+        var orientationChanged = view.Rotation != _pathRotation || view.InvertX != _pathInvertX || view.InvertY != _pathInvertY;
+        _pathRotation = view.Rotation; _pathInvertX = view.InvertX; _pathInvertY = view.InvertY;
+        var path = _source is null ? Array.Empty<int>() : PickingPathService.Build(_source, _session.CurrentRules,
+            Bins.Where(bin => bin.IsSelected).Select(bin => bin.Symbol), Axis, Corner, _pathRotation, _pathInvertX, _pathInvertY);
+        if (_manualFirst is { } first)
+        {
+            // 保留同一实际芯片作为起点，旋转、镜像后仍按显示路径截取后缀，不回绕到前面的芯片。
+            var position = Array.IndexOf(path.ToArray(), first);
+            path = position < 0 ? Array.Empty<int>() : path.Skip(position).ToArray();
+        }
+        // 无变化的规则提交也会重建绑定行；路径未变时保留已结束的查看进度。
+        if (reset || orientationChanged || !_path.SequenceEqual(path))
+        {
+            _path = path; _picked = 0; _status = "待开始"; _map.ClearPicking();
+        }
+        Notify();
+    }
+
+    private void Notify()
+    {
+        foreach (var name in new[] { nameof(CanConfigure), nameof(IsActive), nameof(TotalCount), nameof(PickedCount), nameof(RemainingCount),
+            nameof(Progress), nameof(StatusText), nameof(CountsText), nameof(FirstCellText), nameof(CurrentCellText), nameof(ValidationText), nameof(AxisIndex), nameof(CornerIndex) }) RaisePropertyChanged(name);
+        StartCommand.NotifyCanExecuteChanged(); PauseCommand.NotifyCanExecuteChanged(); ResumeCommand.NotifyCanExecuteChanged(); EndCommand.NotifyCanExecuteChanged();
+        ResetCommand.NotifyCanExecuteChanged();
+        RaisePropertyChanged(nameof(FirstModeText));
+        SetFirstCellCommand.NotifyCanExecuteChanged(); UseAutomaticFirstCommand.NotifyCanExecuteChanged();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true; _timer.Stop(); _timer.Tick -= OnTick;
+        _session.PropertyChanged -= OnSessionChanged; _state.PropertyChanged -= OnStateChanged;
+        foreach (var bin in Bins) bin.PropertyChanged -= OnBinChanged;
+        var lease = _lease; _lease = null; lease?.Dispose();
+        Notify();
+    }
+    #endregion
+}

@@ -5,7 +5,7 @@ namespace WaferMap.Interaction;
 
 public sealed class ViewportState
 {
-    private const double MaximumZoom = 64;
+    private const double MaximumZoom = 128;
     public double Zoom { get; set; } = 1;
     public double CenterX { get; set; }
     public double CenterY { get; set; }

@@ -44,7 +44,7 @@
                 <TextBox
                     x:Name="SearchBox"
                     Width="150"
-                    IsEnabled="{Binding HasDocument}"
+                    IsEnabled="{Binding IsEditingEnabled}"
                     Text="{Binding Search.SearchText, UpdateSourceTrigger=PropertyChanged}"
                     ToolTip="搜索 Bin 符号、显示名称或坐标（X,Y）" />
                 <Button
@@ -145,11 +145,39 @@
                     <ColumnDefinition Width="512" />
                 </Grid.ColumnDefinitions>
 
+                <Button x:Name="SidePanelPinButton" Grid.Column="0" Width="28" Height="28" Padding="0" Margin="0,8,0,0"
+                    VerticalAlignment="Top" Command="{Binding ToggleSidePanelPinCommand}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                            <Setter Property="ToolTip" Value="固定显示" />
+                            <Setter Property="AutomationProperties.Name" Value="固定显示" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSidePanelPinned}" Value="True">
+                                    <Setter Property="ToolTip" Value="自动隐藏" />
+                                    <Setter Property="AutomationProperties.Name" Value="自动隐藏" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextBrush}" StrokeThickness="1.4">
+                        <Path.Style>
+                            <Style TargetType="Path">
+                                <Setter Property="Data" Value="M 4,1 L 10,1 M 5,1 L 5,6 L 3,9 L 11,9 L 9,6 L 9,1 M 7,9 L 7,14" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSidePanelPinned}" Value="True">
+                                        <Setter Property="Data" Value="M 11,1 L 13,1 L 13,13 L 11,13 M 1,7 L 10,7 M 6,3 L 10,7 L 6,11" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                </Button>
+
                 <Button
                     x:Name="SidePanelCloseButton"
                     Grid.Column="0"
                     Width="28"
-                    Margin="0,8,0,8"
+                    Margin="0,42,0,8"
                     VerticalAlignment="Stretch"
                     Click="OnSidePanelCloseClick"
                     Content="›"
@@ -169,7 +197,7 @@
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch"
                         Header="概览">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" IsEnabled="{Binding IsEditingEnabled}">
                             <StackPanel Margin="14">
                                 <TextBlock
                                     FontSize="16"
@@ -237,7 +265,7 @@
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch"
                         Header="符号规则">
-                        <DockPanel Margin="10">
+                        <DockPanel Margin="10" IsEnabled="{Binding IsEditingEnabled}">
                             <StackPanel Margin="0,0,0,10" DockPanel.Dock="Top">
                                 <TextBlock
                                     FontSize="12"
@@ -450,7 +478,7 @@
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch"
                         Header="图例">
-                        <DockPanel>
+                        <DockPanel IsEnabled="{Binding IsEditingEnabled}">
                             <WrapPanel Margin="8,8,8,0" DockPanel.Dock="Top">
                                 <TextBlock
                                     Margin="0,0,8,0"
@@ -542,7 +570,7 @@
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch"
                         Header="芯片编辑">
-                        <StackPanel Margin="14">
+                        <StackPanel Margin="14" IsEnabled="{Binding IsEditingEnabled}">
                             <TextBlock
                                 FontSize="16"
                                 FontWeight="SemiBold"
@@ -577,13 +605,90 @@
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch"
                         Header="选区">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" IsEnabled="{Binding IsEditingEnabled}">
+                            <StackPanel Margin="14">
+                                <TextBlock Text="普通单击替换选区；Ctrl＋单击增选/取消；Ctrl＋拖动累积框选。"
+                                    TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
+                                <WrapPanel Margin="0,12,0,12">
+                                    <Button x:Name="InvertSelectionButton" Content="反选" Margin="0,0,8,0"
+                                        Command="{Binding InvertSelectionCommand}" ToolTip="反选整张地图的所有单元格，包含空位" />
+                                    <Button Content="清除选区" Command="{Binding ClearCommand}" ToolTip="清除选区和搜索结果" />
+                                </WrapPanel>
+                                <TextBlock x:Name="SelectionStatisticsText" Foreground="{StaticResource TextBrush}"
+                                    Text="{Binding Statistics.SelectionStatistics}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                    <TabItem Header="模拟挑料" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <TextBlock
-                                x:Name="SelectionStatisticsText"
-                                Margin="14"
-                                Foreground="{StaticResource TextBrush}"
-                                Text="{Binding Statistics.SelectionStatistics}"
-                                TextWrapping="Wrap" />
+                            <StackPanel Margin="14">
+                                <TextBlock FontSize="16" FontWeight="SemiBold" Text="模拟挑料" />
+                                <TextBlock Margin="0,6,0,14" Foreground="{StaticResource MutedTextBrush}"
+                                    Text="方向按当前显示坐标（包含旋转、镜像）；模拟不修改地图 Bin。" TextWrapping="Wrap" />
+                                <StackPanel IsEnabled="{Binding Picking.CanConfigure}">
+                                    <TextBlock Text="扫描方向" />
+                                    <ComboBox x:Name="PickingAxisBox" Margin="0,5,0,10" SelectedIndex="{Binding Picking.AxisIndex}">
+                                        <ComboBoxItem Content="按行蛇形" /><ComboBoxItem Content="按列蛇形" />
+                                    </ComboBox>
+                                    <TextBlock Text="起始角" />
+                                    <ComboBox x:Name="PickingCornerBox" Margin="0,5,0,10" SelectedIndex="{Binding Picking.CornerIndex}">
+                                        <ComboBoxItem Content="左上" /><ComboBoxItem Content="右上" />
+                                        <ComboBoxItem Content="左下" /><ComboBoxItem Content="右下" />
+                                    </ComboBox>
+                                    <TextBlock Text="挑料 Bin（默认勾选 Pass，空位不参与）" TextWrapping="Wrap" />
+                                    <ListBox x:Name="PickingBinsList" Margin="0,6,0,10" MaxHeight="180"
+                                        Background="{StaticResource SurfaceBrush}" Foreground="{StaticResource TextBrush}"
+                                        BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                                        ScrollViewer.VerticalScrollBarVisibility="Auto" ItemsSource="{Binding Picking.Bins}">
+                                        <ListBox.Template>
+                                            <ControlTemplate TargetType="ListBox">
+                                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                                    BorderThickness="{TemplateBinding BorderThickness}">
+                                                    <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto">
+                                                        <ItemsPresenter />
+                                                    </ScrollViewer>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </ListBox.Template>
+                                        <ListBox.ItemTemplate><DataTemplate>
+                                            <CheckBox Margin="0,3" Content="{Binding Label}" IsChecked="{Binding IsSelected}" />
+                                        </DataTemplate></ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <TextBlock Text="模拟间隔（毫秒，20～10000）" />
+                                    <TextBox x:Name="PickingIntervalBox" Margin="0,5,0,12"
+                                        Text="{Binding Picking.IntervalText, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding Picking.ValidationText}" Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" />
+                                <CheckBox x:Name="PickingAutoCenterCheckBox" Margin="0,8,0,0"
+                                    Content="自动居中待挑芯片" IsChecked="{Binding Picking.AutoCenter}"
+                                    ToolTip="启用后自动将待挑芯片移到地图中心；运行或暂停时均可切换。" />
+                                <TextBlock Margin="0,12,0,3" Text="首颗位置" />
+                                <TextBlock Text="{Binding Picking.FirstModeText}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Picking.FirstCellText}" TextWrapping="Wrap" />
+                                <TextBlock Margin="0,5,0,5" Text="在地图上单选一颗已勾选 Bin 的芯片，再设为首颗。" TextWrapping="Wrap" />
+                                <WrapPanel>
+                                    <Button Margin="0,0,8,8" Content="设选中芯片为首颗" Command="{Binding Picking.SetFirstCellCommand}" />
+                                    <Button Margin="0,0,0,8" Content="恢复自动起点" Command="{Binding Picking.UseAutomaticFirstCommand}" />
+                                </WrapPanel>
+                                <TextBlock Margin="0,12,0,3" Text="当前待挑位置" />
+                                <TextBlock Text="{Binding Picking.CurrentCellText}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="PickingStatusText" Margin="0,14,0,5" FontSize="16" FontWeight="SemiBold"
+                                    Text="{Binding Picking.StatusText}" />
+                                <TextBlock Text="{Binding Picking.CountsText}" />
+                                <ProgressBar Height="12" Margin="0,8,0,14" Minimum="0" Maximum="100"
+                                    Foreground="{StaticResource AccentBrush}" Background="{StaticResource LineBrush}"
+                                    Value="{Binding Picking.Progress, Mode=OneWay}" />
+                                <WrapPanel>
+                                    <Button x:Name="StartPickingButton" Margin="0,0,8,8" Content="开始" Command="{Binding Picking.StartCommand}" />
+                                    <Button x:Name="PausePickingButton" Margin="0,0,8,8" Content="暂停" Command="{Binding Picking.PauseCommand}" />
+                                    <Button x:Name="ResumePickingButton" Margin="0,0,8,8" Content="继续" Command="{Binding Picking.ResumeCommand}" />
+                                    <Button x:Name="EndPickingButton" Margin="0,0,8,8" Content="结束" Command="{Binding Picking.EndCommand}" />
+                                    <Button x:Name="ResetPickingButton" Margin="0,0,8,8" Content="重置" Command="{Binding Picking.ResetCommand}"
+                                        ToolTip="清除已挑标记和进度，恢复芯片初始显示；保留挑料设置" />
+                                </WrapPanel>
+                                <TextBlock Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap"
+                                    Text="白色边框：当前待挑芯片；深色交叉标记：已挑芯片。结束保留进度，重置恢复初始显示。" />
+                            </StackPanel>
                         </ScrollViewer>
                     </TabItem>
                 </TabControl>
