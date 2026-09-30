@@ -7,7 +7,7 @@ namespace WaferMap.ViewModels;
 /// </summary>
 public sealed class LegendItemViewModel
 {
-    #region 图例数据
+    #region 属性
 
     public required string Symbol { get; init; }
     public required string DisplayName { get; init; }
@@ -15,10 +15,6 @@ public sealed class LegendItemViewModel
     public required BinCategory Category { get; init; }
     public required int Count { get; init; }
     public bool IsVisible { get; init; }
-
-    #endregion
-
-    #region 分类显示文本
 
     public string CategoryText => Category switch
     {

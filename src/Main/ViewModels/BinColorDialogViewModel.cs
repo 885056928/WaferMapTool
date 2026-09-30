@@ -7,7 +7,7 @@ namespace Main.ViewModels;
 /// </summary>
 internal sealed class BinColorDialogViewModel : ObservableObject
 {
-    #region 调色板与颜色绑定
+    #region 属性
 
     public static IReadOnlyList<string> Palette { get; } = new[] {
         "#E53935", "#FB8C00", "#8E24AA", "#3949AB", "#00ACC1", "#7CB342", "#FDD835",
@@ -21,17 +21,20 @@ internal sealed class BinColorDialogViewModel : ObservableObject
     /// </summary>
     public string PreviewColorHex => SKColor.TryParse(ColorText.Trim(), out var color) ? Normalize(color) : "#00000000";
     public string? Result { get; private set; }
+
+    public event EventHandler<bool>? CloseRequested;
+
     #endregion
 
-    #region 命令与关闭请求
+    #region 命令
 
     public RelayCommand ConfirmCommand { get; }
     public RelayCommand CancelCommand { get; }
     public RelayCommand<string> SelectPaletteCommand { get; }
-    public event EventHandler<bool>? CloseRequested;
+
     #endregion
 
-    #region 初始化与输入校验
+    #region 方法
 
     public BinColorDialogViewModel(IUserDialogService dialogs, string currentColor)
     {
@@ -45,9 +48,6 @@ internal sealed class BinColorDialogViewModel : ObservableObject
         });
         CancelCommand = new(() => { Result = null; CloseRequested?.Invoke(this, false); });
     }
-    #endregion
-
-    #region 颜色格式化
 
     /// <summary>
     /// 不透明颜色输出 RGB，带透明度的颜色输出 ARGB。

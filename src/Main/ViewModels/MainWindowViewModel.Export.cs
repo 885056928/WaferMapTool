@@ -9,13 +9,14 @@ namespace Main.ViewModels;
 /// </summary>
 internal sealed partial class MainWindowViewModel
 {
-    #region 导出命令
+    #region 命令
 
     public AsyncRelayCommand ExportCsvCommand { get; private set; } = null!;
     public AsyncRelayCommand ExportPngCommand { get; private set; } = null!;
+
     #endregion
 
-    #region 命令初始化与状态刷新
+    #region 方法
 
     partial void InitializeExportCommands()
     {
@@ -26,9 +27,6 @@ internal sealed partial class MainWindowViewModel
     {
         ExportCsvCommand?.NotifyCanExecuteChanged(); ExportPngCommand?.NotifyCanExecuteChanged();
     }
-    #endregion
-
-    #region 快照捕获与异步导出
 
     /// <summary>
     /// 先提交规则并取得路径、选项和视口，再转入导出状态；租约在成功、取消及异常时均会释放。

@@ -8,26 +8,10 @@ namespace Main.ViewModels;
 /// </summary>
 internal sealed class StatisticsViewModel : ObservableObject
 {
-    #region 数据来源与文件头显示状态
+    #region 属性
 
     private readonly IWaferMapSession _session;
     private bool _useRecalculatedHeaderStatistics;
-    #endregion
-
-    #region 初始化与刷新入口
-
-    public StatisticsViewModel(IWaferMapSession session) { _session = session; Refresh(); }
-    public void Refresh() { UpdateSummary(); UpdateSelectionStatisticsText(); SelectionStatus = $"Selection: {_session.SelectedIndices.Count}"; }
-    /// <summary>
-    /// Classic 格式保存后可显示重算的文件头统计；后续相关编辑会清除此标记。
-    /// </summary>
-    public void SetSavedHeaderStatistics(bool value) { _useRecalculatedHeaderStatistics = value; Refresh(); }
-    public void UpdateViewport(MapViewState state) => ViewportStatus = $"Zoom: {state.Zoom:P0}  Rotation: {(int)state.Rotation}°";
-    public void UpdateHover(CellHoverInfo e) => CursorStatus = e.CellIndex is null ? "X: -  Y: -  Bin: -"
-        : $"X: {e.X}  Y: {e.Y}  Display: {e.DisplayX},{e.DisplayY}  Bin: {e.Symbol}  {GetCategoryText(e.Category)}  {e.DisplayName}  统计: {(e.IncludeInStatistics ? "是" : "否")}  配置: {DisplayValue(e.ProfileName)}";
-    #endregion
-
-    #region 界面文本绑定属性
 
     private string _FileSummary = string.Empty;
     public string FileSummary { get => _FileSummary; private set => SetProperty(ref _FileSummary, value); }
@@ -49,9 +33,20 @@ internal sealed class StatisticsViewModel : ObservableObject
     public string CursorStatus { get => _CursorStatus; private set => SetProperty(ref _CursorStatus, value); }
     private string _SelectionStatus = string.Empty;
     public string SelectionStatus { get => _SelectionStatus; private set => SetProperty(ref _SelectionStatus, value); }
+
     #endregion
 
-    #region 文件概览与整体统计
+    #region 方法
+
+    public StatisticsViewModel(IWaferMapSession session) { _session = session; Refresh(); }
+    public void Refresh() { UpdateSummary(); UpdateSelectionStatisticsText(); SelectionStatus = $"Selection: {_session.SelectedIndices.Count}"; }
+    /// <summary>
+    /// Classic 格式保存后可显示重算的文件头统计；后续相关编辑会清除此标记。
+    /// </summary>
+    public void SetSavedHeaderStatistics(bool value) { _useRecalculatedHeaderStatistics = value; Refresh(); }
+    public void UpdateViewport(MapViewState state) => ViewportStatus = $"Zoom: {state.Zoom:P0}  Rotation: {(int)state.Rotation}°";
+    public void UpdateHover(CellHoverInfo e) => CursorStatus = e.CellIndex is null ? "X: -  Y: -  Bin: -"
+        : $"X: {e.X}  Y: {e.Y}  Display: {e.DisplayX},{e.DisplayY}  Bin: {e.Symbol}  {GetCategoryText(e.Category)}  {e.DisplayName}  统计: {(e.IncludeInStatistics ? "是" : "否")}  配置: {DisplayValue(e.ProfileName)}";
 
     /// <summary>
     /// 分别呈现文件头、实际值及筛选统计，避免把原始文件头值误认为实时结果。
@@ -76,6 +71,8 @@ internal sealed class StatisticsViewModel : ObservableObject
         }
 
         var metadata = document.Metadata;
+        if (metadata.AdditionalHeaders.TryGetValue("ImportWarning", out var importWarning))
+            warnings.Add(importWarning);
         var extraHeaders = metadata.AdditionalHeaders.Count == 0
             ? string.Empty
             : "\n" + string.Join(
@@ -135,10 +132,6 @@ internal sealed class StatisticsViewModel : ObservableObject
         ApplyWarnings(warnings);
     }
 
-    #endregion
-
-    #region 选区统计
-
     private void UpdateSelectionStatisticsText()
     {
         var statistics = _session.SelectionStatistics;
@@ -165,10 +158,6 @@ internal sealed class StatisticsViewModel : ObservableObject
             $"选中区域良率: {statistics.YieldPercent:F2}%\n" +
             binText;
     }
-
-    #endregion
-
-    #region 警告呈现与文本格式化
 
     private void ApplyWarnings(IReadOnlyCollection<string> warnings)
     {

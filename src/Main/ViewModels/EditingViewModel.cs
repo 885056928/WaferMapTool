@@ -8,30 +8,30 @@ namespace Main.ViewModels;
 /// </summary>
 internal sealed class EditingViewModel : ObservableObject, IDisposable
 {
-    #region 依赖与编辑状态
+    #region 属性
 
     private readonly IWaferMapSession _session;
     private readonly OperationState _state;
     private readonly IUserDialogService _dialogs;
     private string _newBinText = "";
     private BinChoice? _selectedBin;
-    #endregion
-
-    #region 界面绑定属性
 
     public IReadOnlyList<BinChoice> BinChoices { get; private set; } = Array.Empty<BinChoice>();
     public string SelectionCountText => _session.SelectedIndices.Count == 0 ? "尚未选中芯片。" : $"当前选中 {_session.SelectedIndices.Count:N0} 个芯片。";
     public string NewBinText { get => _newBinText; set { if (SetProperty(ref _newBinText, value)) ApplyCommand.NotifyCanExecuteChanged(); } }
     public BinChoice? SelectedBin { get => _selectedBin; set { if (SetProperty(ref _selectedBin, value)) ApplyCommand.NotifyCanExecuteChanged(); } }
+
+    public event EventHandler? DocumentEdited;
+
     #endregion
 
-    #region 命令与编辑完成事件
+    #region 命令
 
     public RelayCommand ApplyCommand { get; }
-    public event EventHandler? DocumentEdited;
+
     #endregion
 
-    #region 初始化
+    #region 方法
 
     public EditingViewModel(IWaferMapSession session, OperationState state, IUserDialogService dialogs)
     {
@@ -39,9 +39,6 @@ internal sealed class EditingViewModel : ObservableObject, IDisposable
         ApplyCommand = new(Apply, () => state.IsIdle && session.SelectedIndices.Count > 0 && GetSymbol() is not null);
         _state.PropertyChanged += OnChanged; _session.PropertyChanged += OnChanged; Refresh();
     }
-    #endregion
-
-    #region 输入校验与选区修改
 
     /// <summary>
     /// 优先使用手动输入；未输入时使用下拉选择，拒绝空白或包含空白字符的符号。
@@ -63,9 +60,6 @@ internal sealed class EditingViewModel : ObservableObject, IDisposable
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or OverflowException)
         { _dialogs.ShowError("修改失败", error.Message); }
     }
-    #endregion
-
-    #region 候选项刷新与事件处理
 
     /// <summary>
     /// 规则集合变化后按符号恢复原选择，避免依赖已被替换的候选对象。
@@ -82,9 +76,6 @@ internal sealed class EditingViewModel : ObservableObject, IDisposable
         if (sender == _session && e.PropertyName == nameof(IWaferMapSession.RuleRows)) Refresh();
         RaisePropertyChanged(nameof(SelectionCountText)); ApplyCommand.NotifyCanExecuteChanged();
     }
-    #endregion
-
-    #region 释放事件订阅
 
     public void Dispose() { _state.PropertyChanged -= OnChanged; _session.PropertyChanged -= OnChanged; }
 

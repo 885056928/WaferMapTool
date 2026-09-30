@@ -10,7 +10,7 @@ namespace Main.ViewModels;
 /// </summary>
 internal sealed partial class MainWindowViewModel
 {
-    #region 打开与加载文件
+    #region 方法
 
     /// <summary>
     /// 供拖放和启动路径调用；先占用操作状态，再提交表格输入并确认未保存修改。
@@ -46,9 +46,6 @@ internal sealed partial class MainWindowViewModel
         await _session.LoadFileAsync(path);
         RefreshAfterLoad();
     }
-    #endregion
-
-    #region 保存文件
 
     private async Task SaveAsync()
     {
@@ -76,9 +73,6 @@ internal sealed partial class MainWindowViewModel
         }
         catch (Exception error) when (IsOperationException(error)) { ShowError("保存失败", error); return false; }
     }
-    #endregion
-
-    #region 未保存确认与关闭决策
 
     private async Task<bool> ConfirmUnsavedCoreAsync()
     {
@@ -101,9 +95,6 @@ internal sealed partial class MainWindowViewModel
         try { return Configuration.CommitRules() && await ConfirmUnsavedCoreAsync(); }
         catch (Exception error) when (IsOperationException(error)) { ShowError("保存失败", error); return false; }
     }
-    #endregion
-
-    #region 可呈现给用户的异常分类
 
     private static bool IsOperationException(Exception error) => error is IOException or UnauthorizedAccessException
         or ArgumentException or InvalidOperationException or OverflowException or WaferMapParseException or JsonException;

@@ -7,14 +7,11 @@ namespace Main.ViewModels;
 /// </summary>
 internal sealed class PngExportOptionsViewModel : ObservableObject
 {
-    #region 输入状态
+    #region 属性
 
     private string _scaleText = "2";
     private PngExportMode _mode = PngExportMode.FullMap;
     private bool _statistics, _legend;
-    #endregion
-
-    #region 选项绑定与确认结果
 
     public string ScaleText { get => _scaleText; set => SetProperty(ref _scaleText, value); }
     public PngExportMode Mode { get => _mode; set { if (SetProperty(ref _mode, value)) { RaisePropertyChanged(nameof(IsFullMap)); RaisePropertyChanged(nameof(IsCurrentView)); } } }
@@ -26,16 +23,19 @@ internal sealed class PngExportOptionsViewModel : ObservableObject
     public bool IncludeStatistics { get => _statistics; set => SetProperty(ref _statistics, value); }
     public bool IncludeLegend { get => _legend; set => SetProperty(ref _legend, value); }
     public PngDialogResult? Result { get; private set; }
+
+    public event EventHandler<bool>? CloseRequested;
+
     #endregion
 
-    #region 对话框命令与关闭请求
+    #region 命令
 
     public RelayCommand ConfirmCommand { get; }
     public RelayCommand CancelCommand { get; }
-    public event EventHandler<bool>? CloseRequested;
+
     #endregion
 
-    #region 初始化与倍率校验
+    #region 方法
 
     public PngExportOptionsViewModel(IUserDialogService dialogs)
     {

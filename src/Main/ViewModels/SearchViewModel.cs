@@ -9,7 +9,7 @@ namespace Main.ViewModels;
 /// </summary>
 internal sealed class SearchViewModel : ObservableObject, IDisposable
 {
-    #region 依赖与搜索状态
+    #region 属性
 
     private readonly IWaferMapSession _session;
     private readonly OperationState _state;
@@ -18,19 +18,22 @@ internal sealed class SearchViewModel : ObservableObject, IDisposable
     private string? _highlight;
     private IReadOnlyList<int> _matches = Array.Empty<int>();
     private int _index = -1;
-    #endregion
-
-    #region 搜索输入与命令
 
     public string SearchText { get => _searchText; set => SetProperty(ref _searchText, value); }
+
+    #endregion
+
+    #region 命令
+
     public RelayCommand SearchCommand { get; }
     public RelayCommand PreviousCommand { get; }
     public RelayCommand NextCommand { get; }
     public RelayCommand ClearCommand { get; }
     public RelayCommand<string> ToggleHighlightCommand { get; }
+
     #endregion
 
-    #region 初始化
+    #region 方法
 
     public SearchViewModel(IWaferMapSession session, OperationState state, IWaferMapPresenter map)
     {
@@ -43,10 +46,10 @@ internal sealed class SearchViewModel : ObservableObject, IDisposable
             _ => state.IsIdle && session.CurrentDocument is not null);
         state.PropertyChanged += OnChanged; session.PropertyChanged += OnChanged;
     }
-    #endregion
 
-    #region 搜索与匹配导航
-
+    /// <summary>
+    /// 使用当前文档和规则重新匹配，并定位首项；无结果时禁用循环导航。
+    /// </summary>
     private void Search()
     {
         if (_session.CurrentDocument is not { } document) return;
@@ -65,9 +68,6 @@ internal sealed class SearchViewModel : ObservableObject, IDisposable
         _index = (_index + offset + _matches.Count) % _matches.Count;
         _map.CenterOnCell(_matches[_index]);
     }
-    #endregion
-
-    #region 清除搜索与文档切换重置
 
     /// <summary>
     /// 清除搜索输入及匹配标记，保留独立的图例高亮。
@@ -84,9 +84,6 @@ internal sealed class SearchViewModel : ObservableObject, IDisposable
     {
         Clear(); _highlight = null; _map.SetHighlightedSymbol(null);
     }
-    #endregion
-
-    #region 命令状态与资源释放
 
     private void RefreshCommands()
     {
