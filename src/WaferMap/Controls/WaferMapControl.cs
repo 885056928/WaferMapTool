@@ -42,12 +42,42 @@ public sealed class WaferMapControl : SKElement
     private readonly Dictionary<int, int> _pickingOrder = new();
     private int _pickedCount;
     private int? _pickingCurrent;
+    private IReadOnlyList<int> _movementPath = Array.Empty<int>();
+    private readonly Dictionary<int, int> _movementOrder = new();
+    private int _movementStep;
+    private int? _movementA, _movementB;
+
+    /// <summary>记录本轮移动路径和端点；回放只改变步数，不复制路径或修改 Bin。</summary>
+    public void SetMovementPath(IReadOnlyList<int> path, int? startIndex, int? endIndex)
+    {
+        VerifyAccess(); ArgumentNullException.ThrowIfNull(path);
+        if (path.Any(index => Document is null || (uint)index >= (uint)Document.CellCount)
+            || (startIndex is { } a && (Document is null || (uint)a >= (uint)Document.CellCount))
+            || (endIndex is { } b && (Document is null || (uint)b >= (uint)Document.CellCount)))
+            throw new ArgumentOutOfRangeException(nameof(path));
+        _movementPath = path.ToArray(); _movementOrder.Clear();
+        for (var order = 0; order < path.Count; order++) _movementOrder.Add(path[order], order);
+        _movementStep = 0; _movementA = startIndex; _movementB = endIndex;
+        ClearPicking(); RequestRender();
+    }
+    public void UpdateMovementStep(int completedSteps)
+    {
+        VerifyAccess();
+        if (completedSteps < 0 || completedSteps > Math.Max(0, _movementPath.Count - 1)) throw new ArgumentOutOfRangeException(nameof(completedSteps));
+        _movementStep = completedSteps; RequestRender();
+    }
+    public void ClearMovement()
+    {
+        VerifyAccess(); _movementPath = Array.Empty<int>(); _movementOrder.Clear();
+        _movementStep = 0; _movementA = null; _movementB = null; RequestRender();
+    }
 
     /// <summary>一次记录索引顺序，节拍更新仅改变计数，避免复制所有已挑位置。</summary>
     public void BeginPicking(IReadOnlyList<int> path)
     {
         VerifyAccess();
         ArgumentNullException.ThrowIfNull(path);
+        ClearMovement();
         _pickingOrder.Clear();
         for (var order = 0; order < path.Count; order++) _pickingOrder.Add(path[order], order);
         _pickedCount = 0; _pickingCurrent = null; RequestRender();
@@ -380,7 +410,12 @@ public sealed class WaferMapControl : SKElement
                 CategoryVisibility,
                 _pickingOrder,
                 _pickedCount,
-                _pickingCurrent);
+                _pickingCurrent,
+                _movementPath,
+                _movementOrder,
+                _movementStep,
+                _movementA,
+                _movementB);
 
             if (_isSelecting)
             {

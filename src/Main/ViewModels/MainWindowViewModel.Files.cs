@@ -95,6 +95,11 @@ internal sealed partial class MainWindowViewModel
             _dialogs.ShowInformation("模拟挑料尚未结束", "请先结束模拟挑料，再关闭窗口。");
             return false;
         }
+        if (PathSimulation.IsActive)
+        {
+            _dialogs.ShowInformation("模拟路径尚未结束", "请先结束模拟路径，再关闭窗口。");
+            return false;
+        }
         using var lease = _state.TryEnter(OperationKind.Confirming);
         if (lease is null) return false;
         try { return Configuration.CommitRules() && await ConfirmUnsavedCoreAsync(); }

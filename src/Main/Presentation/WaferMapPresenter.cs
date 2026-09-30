@@ -36,6 +36,9 @@ internal sealed class WaferMapPresenter : IWaferMapPresenter
     public void BeginPicking(IReadOnlyList<int> path) { Verify(); _control.BeginPicking(path); }
     public void UpdatePicking(int pickedCount, int? currentIndex) { Verify(); _control.UpdatePicking(pickedCount, currentIndex); }
     public void ClearPicking() { Verify(); _control.ClearPicking(); }
+    public void SetMovementPath(IReadOnlyList<int> path, int? startIndex, int? endIndex) { Verify(); _control.SetMovementPath(path, startIndex, endIndex); }
+    public void UpdateMovementStep(int completedSteps) { Verify(); _control.UpdateMovementStep(completedSteps); }
+    public void ClearMovement() { Verify(); _control.ClearMovement(); }
     public void Fit() { Verify(); _control.FitToView(); }
     public void Rotate() { Verify(); _control.RotateClockwise(); }
     public void CenterOnCell(int index) { Verify(); _control.CenterOnCell(index); }

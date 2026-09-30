@@ -16,6 +16,9 @@ internal interface IWaferMapPresenter : IDisposable
     void BeginPicking(IReadOnlyList<int> path);
     void UpdatePicking(int pickedCount, int? currentIndex);
     void ClearPicking();
+    void SetMovementPath(IReadOnlyList<int> path, int? startIndex, int? endIndex);
+    void UpdateMovementStep(int completedSteps);
+    void ClearMovement();
     void Fit();
     void Rotate();
     void CenterOnCell(int index);

@@ -27,6 +27,8 @@ public sealed class WaferMapRenderer
     private readonly SKPaint _selectionPaint = new() { Style = SKPaintStyle.Stroke, Color = SelectionColor, IsAntialias = false };
     private readonly SKPaint _searchPaint = new() { Style = SKPaintStyle.Stroke, Color = SearchColor, IsAntialias = false };
     private readonly SKPaint _hoverPaint = new() { Style = SKPaintStyle.Stroke, Color = HoverColor, IsAntialias = false };
+    private readonly SKPaint _movementPaint = new() { Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round, IsAntialias = true };
+    private readonly SKFont _movementFont = new(SKTypeface.Default, 0.6f);
     private readonly SKPaint _flatPaint = new()
     {
         Style = SKPaintStyle.Stroke,
@@ -68,7 +70,12 @@ public sealed class WaferMapRenderer
         BinCategoryVisibility? categoryVisibility = null,
         IReadOnlyDictionary<int, int>? pickingOrder = null,
         int pickedCount = 0,
-        int? pickingCurrent = null)
+        int? pickingCurrent = null,
+        IReadOnlyList<int>? movementPath = null,
+        IReadOnlyDictionary<int, int>? movementOrder = null,
+        int movementStep = 0,
+        int? movementA = null,
+        int? movementB = null)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(document);
@@ -138,6 +145,8 @@ public sealed class WaferMapRenderer
                 pickedCount,
                 pickingCurrent);
 
+            DrawMovement(canvas, document, viewport, visibleBounds, movementPath, movementOrder, movementStep, movementA, movementB);
+
             if (options.ShowFlat)
             {
                 DrawFlatMarker(canvas, displaySize.X, displaySize.Y, viewport, invertX, invertY);
@@ -156,6 +165,49 @@ public sealed class WaferMapRenderer
         if (options.ShowCoordinates)
         {
             DrawCoordinateAxes(canvas, viewport, displaySize.X, displaySize.Y, logicalViewportWidth, logicalViewportHeight, visibleBounds);
+        }
+    }
+
+    private void DrawMovement(SKCanvas canvas, WaferMapDocument document, ViewportState viewport, SKRectI bounds,
+        IReadOnlyList<int>? path, IReadOnlyDictionary<int, int>? order, int step, int? start, int? end)
+    {
+        if (order is null || (order.Count == 0 && start is null && end is null)) return;
+        SKPoint Center(int index)
+        {
+            var display = RotationMath.ToDisplay(index % document.Width, index / document.Width, document.Width, document.Height,
+                viewport.Rotation, viewport.InvertX, viewport.InvertY);
+            return new SKPoint(display.X + 0.5f, display.Y + 0.5f);
+        }
+        _movementPaint.StrokeWidth = Math.Max(0.05f, 2.5f / (float)viewport.Zoom);
+        if (path is { Count: > 0 })
+        {
+            var size = RotationMath.GetDisplaySize(document.Width, document.Height, viewport.Rotation);
+            // 每帧只查可见网格的线段；边缘扩展一格以覆盖斜向进入视野的线段，不遍历完整路线。
+            for (var y = Math.Max(0, bounds.Top - 1); y < Math.Min(size.Y, bounds.Bottom + 1); y++)
+            for (var x = Math.Max(0, bounds.Left - 1); x < Math.Min(size.X, bounds.Right + 1); x++)
+            {
+                var original = RotationMath.ToOriginal(x, y, document.Width, document.Height, viewport.Rotation, viewport.InvertX, viewport.InvertY);
+                var index = document.GetCellIndex(original.X, original.Y);
+                if (!order.TryGetValue(index, out var ordinal) || ordinal + 1 >= path.Count) continue;
+                _movementPaint.Color = ordinal < step ? SearchColor : SelectionColor;
+                canvas.DrawLine(Center(index), Center(path[ordinal + 1]), _movementPaint);
+            }
+        }
+        void Endpoint(int? index, string text, SKColor color)
+        {
+            if (index is not { } cell) return;
+            var center = Center(cell);
+            _fillPaint.Color = DefaultBackgroundColor; canvas.DrawCircle(center, 0.36f, _fillPaint);
+            _movementPaint.Color = color; canvas.DrawCircle(center, 0.36f, _movementPaint);
+            _fillPaint.Color = SKColors.White;
+            canvas.DrawText(text, center.X, center.Y + 0.22f, SKTextAlign.Center, _movementFont, _fillPaint);
+        }
+        Endpoint(start, "A", new SKColor(0x7C, 0xB3, 0x42));
+        Endpoint(end, start == end ? "A/B" : "B", new SKColor(0xCE, 0x93, 0xD8));
+        if (path is { Count: > 0 })
+        {
+            _movementPaint.Color = SKColors.White;
+            canvas.DrawCircle(Center(path[Math.Clamp(step, 0, path.Count - 1)]), 0.45f, _movementPaint);
         }
     }
 

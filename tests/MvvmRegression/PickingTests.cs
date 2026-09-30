@@ -7,6 +7,25 @@ namespace MvvmRegression;
 internal static class PickingTests
 {
     [Case("Picking")]
+    public static async Task DelayedTicksKeepElapsedRateAndPublishOnlyOneVisualUpdate()
+    {
+        using var f = new Fixture(); await f.Load("X:6\nY:1\n$ $ $ $ $ $\n"); var map = new TestPresenter();
+        using var vm = new PickingSimulationViewModel(f.Session, new(), map, new Dialogs(), () => true);
+        vm.IntervalText = "20"; vm.StartCommand.Execute(null);
+        var properties = new List<string?>(); vm.PropertyChanged += (_, e) => properties.Add(e.PropertyName);
+        var commands = 0; vm.StartCommand.CanExecuteChanged += (_, _) => commands++;
+        vm.AdvanceElapsed(TimeSpan.FromMilliseconds(19)); Assert.That(vm.PickedCount == 0);
+        vm.AdvanceElapsed(TimeSpan.FromMilliseconds(65));
+        Assert.That(vm.PickedCount == 3 && map.PickingCurrent == 3 && map.Centered == 3);
+        Assert.That(properties.Count(name => name == nameof(vm.PickedCount)) == 1 && commands == 0);
+        Assert.That(!properties.Contains(nameof(vm.FirstCellText)) && !properties.Contains(nameof(vm.ValidationText)));
+        vm.AdvanceElapsed(TimeSpan.FromMilliseconds(79)); Assert.That(vm.PickedCount == 3);
+        vm.AdvanceElapsed(TimeSpan.FromMilliseconds(80)); Assert.That(vm.PickedCount == 4);
+        vm.PauseCommand.Execute(null); vm.AdvanceElapsed(TimeSpan.FromMilliseconds(500)); Assert.That(vm.PickedCount == 4);
+        vm.ResumeCommand.Execute(null); vm.AdvanceElapsed(TimeSpan.FromMilliseconds(100)); Assert.That(vm.PickedCount == 5);
+        vm.AdvanceElapsed(TimeSpan.FromMilliseconds(200)); Assert.That(vm.PickedCount == 6 && vm.StatusText == "已完成");
+    }
+    [Case("Picking")]
     public static async Task AutomaticCenterDefaultsOnAndCanToggleWithoutChangingProgress()
     {
         using var f = new Fixture(); await f.Load("X:4\nY:1\n$ $ $ $\n"); var map = new TestPresenter();

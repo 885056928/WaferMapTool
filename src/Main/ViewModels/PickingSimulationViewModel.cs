@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Windows.Threading;
 using Main.Infrastructure;
 using Main.Presentation;
 using Main.Services;
@@ -18,7 +17,8 @@ internal sealed class PickingSimulationViewModel : ObservableObject, IDisposable
     private readonly IWaferMapPresenter _map;
     private readonly IUserDialogService _dialogs;
     private readonly Func<bool> _commitRules;
-    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
+    private readonly SimulationClock _clock;
+    private TimeSpan _pickInterval;
     private IDisposable? _lease;
     private WaferMapDocument? _source;
     private IReadOnlyList<int> _path = Array.Empty<int>();
@@ -81,15 +81,16 @@ internal sealed class PickingSimulationViewModel : ObservableObject, IDisposable
         IUserDialogService dialogs, Func<bool> commitRules)
     {
         _session = session; _state = state; _map = map; _dialogs = dialogs; _commitRules = commitRules;
+        _clock = new(OnElapsed);
         StartCommand = new(Start, () => CanConfigure && ValidationText.Length == 0);
-        PauseCommand = new(() => { _timer.Stop(); _status = "已暂停"; Notify(); }, () => !_disposed && IsActive && _status == "运行中");
-        ResumeCommand = new(() => { _status = "运行中"; _timer.Start(); Notify(); }, () => !_disposed && IsActive && _status == "已暂停");
+        PauseCommand = new(() => { _clock.Pause(); _status = "已暂停"; Notify(); }, () => !_disposed && IsActive && _status == "运行中");
+        ResumeCommand = new(() => { _status = "运行中"; _clock.Resume(); Notify(); }, () => !_disposed && IsActive && _status == "已暂停");
         EndCommand = new(() => Finish("已结束"), () => !_disposed && IsActive);
         // 复用新一轮预览的清理流程，只重置模拟覆盖与进度，不修改 Bin 或扫描设置。
         ResetCommand = new(() => Preview(true), () => CanConfigure && _source is not null);
         SetFirstCellCommand = new(() => { _manualFirst = _session.SelectedIndices[0]; Preview(true); }, CanSetFirstCell);
         UseAutomaticFirstCommand = new(() => { _manualFirst = null; Preview(true); }, () => CanConfigure && _manualFirst is not null);
-        _timer.Tick += OnTick; _session.PropertyChanged += OnSessionChanged; _state.PropertyChanged += OnStateChanged;
+        _session.PropertyChanged += OnSessionChanged; _state.PropertyChanged += OnStateChanged;
         RefreshBins();
     }
 
@@ -133,8 +134,8 @@ internal sealed class PickingSimulationViewModel : ObservableObject, IDisposable
             _map.BeginPicking(_path);
             _map.UpdatePicking(0, _path[0]);
             if (AutoCenter) _map.CenterOnCell(_path[0]);
-            _timer.Interval = TimeSpan.FromMilliseconds(interval);
-            _timer.Start(); Notify();
+            _pickInterval = TimeSpan.FromMilliseconds(interval);
+            Notify(); _clock.Start(interval);
         }
         catch (Exception error)
         {
@@ -143,27 +144,44 @@ internal sealed class PickingSimulationViewModel : ObservableObject, IDisposable
         finally { lease?.Dispose(); }
     }
 
-    /// <summary>一次节拍只完成一颗；暂停后不推进，不补发 UI 繁忙时错过的节拍。</summary>
+    /// <summary>单步推进复用同一进度发布流程；暂停后不推进。</summary>
     internal void Advance()
     {
         if (_disposed || !IsActive || _status != "运行中") return;
-        _picked++;
+        PublishProgress(_picked + 1);
+    }
+
+    /// <summary>按累计运行时间推进，暂停时间由运行时钟排除，避免 UI 延迟逐颗累积。</summary>
+    internal void AdvanceElapsed(TimeSpan runningTime)
+    {
+        if (_disposed || !IsActive || _status != "运行中") return;
+        var due = (int)Math.Min(_path.Count, runningTime.Ticks / _pickInterval.Ticks);
+        if (due > _picked) PublishProgress(due);
+    }
+
+    private void PublishProgress(int picked)
+    {
+        // 延迟期间到期的芯片仍按路径计入已挑，只发布最终视图，避免逐颗补绘再次阻塞 UI。
+        _picked = picked;
         var next = _picked < _path.Count ? _path[_picked] : (int?)null;
         _map.UpdatePicking(_picked, next);
         if (next is { } index) { if (AutoCenter) _map.CenterOnCell(index); }
         else { Finish("已完成"); return; }
-        Notify();
+        NotifyProgress();
     }
 
-    private void OnTick(object? sender, EventArgs e)
+    private void OnElapsed(TimeSpan elapsed)
     {
-        try { Advance(); }
+        try
+        {
+            AdvanceElapsed(elapsed);
+        }
         catch (Exception error) { Finish("已结束"); _dialogs.ShowError("模拟挑料失败", error.Message); }
     }
 
     private void Finish(string status)
     {
-        _timer.Stop(); _status = status;
+        _clock.Pause(); _status = status;
         var lease = _lease; _lease = null;
         lease?.Dispose(); Notify();
     }
@@ -224,10 +242,17 @@ internal sealed class PickingSimulationViewModel : ObservableObject, IDisposable
         SetFirstCellCommand.NotifyCanExecuteChanged(); UseAutomaticFirstCommand.NotifyCanExecuteChanged();
     }
 
+    private void NotifyProgress()
+    {
+        // 高频节拍只更新进度和当前芯片；配置及命令的可用状态在开始、暂停、结束时更新。
+        RaisePropertyChanged(nameof(PickedCount)); RaisePropertyChanged(nameof(RemainingCount));
+        RaisePropertyChanged(nameof(Progress)); RaisePropertyChanged(nameof(CountsText)); RaisePropertyChanged(nameof(CurrentCellText));
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
-        _disposed = true; _timer.Stop(); _timer.Tick -= OnTick;
+        _disposed = true; _clock.Dispose();
         _session.PropertyChanged -= OnSessionChanged; _state.PropertyChanged -= OnStateChanged;
         foreach (var bin in Bins) bin.PropertyChanged -= OnBinChanged;
         var lease = _lease; _lease = null; lease?.Dispose();

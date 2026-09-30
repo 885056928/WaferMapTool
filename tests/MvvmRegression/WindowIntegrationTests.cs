@@ -131,6 +131,99 @@ internal static class WindowIntegrationTests
         }
     }
 
+    [Case("Picking")]
+    public static async Task TwentyMillisecondCenteringRunsInRealWindow()
+    {
+        using var f = new Fixture();
+        await f.Load("X:80\nY:60\n" + string.Join("\n", Enumerable.Repeat(string.Join(" ", Enumerable.Repeat("$", 80)), 60)) + "\n");
+        var window = new Main.MainWindow(f.Session, new Dialogs()) { ShowActivated = false, ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = -10000, Top = -10000 };
+        try
+        {
+            window.Show(); ((FrameworkElement)window.FindName("SidePanelRegion")).Visibility = Visibility.Visible;
+            ((TabControl)window.FindName("DetailsTabControl")).SelectedIndex = 6;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var vm = (MainWindowViewModel)window.DataContext;
+            var follow = (CheckBox)window.FindName("PickingAutoCenterCheckBox");
+            Assert.That(follow.IsChecked == true);
+            vm.Picking.IntervalText = "20";
+            var sampled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            vm.Picking.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.Picking.PickedCount) && vm.Picking.PickedCount >= 50) sampled.TrySetResult(); };
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            vm.Picking.StartCommand.Execute(null);
+            Assert.That(follow.IsEnabled);
+            await sampled.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Console.WriteLine($"20ms native window: {vm.Picking.PickedCount} cells / {clock.Elapsed.TotalMilliseconds:F0} ms");
+            vm.Picking.PauseCommand.Execute(null); follow.IsChecked = false;
+            Assert.That(!vm.Picking.AutoCenter && follow.IsEnabled);
+            vm.Picking.EndCommand.Execute(null);
+        }
+        finally
+        {
+            ((MainWindowViewModel)window.DataContext).Picking.EndCommand.Execute(null);
+            window.Close(); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        }
+    }
+
+    [Case("Path")]
+    public static async Task PathWindowButtonsBindingsOverlayAndReset()
+    {
+        using var f = new Fixture(); await f.Load("X:7\nY:5\n$ $ $ $ $ $ $\n$ . . . . . $\n$ $ $ . $ $ $\n$ . $ . $ . $\n$ $ $ $ $ $ $\n");
+        var trace = new BindingErrors(); var oldLevel = PresentationTraceSources.DataBindingSource.Switch.Level;
+        PresentationTraceSources.DataBindingSource.Listeners.Add(trace);
+        PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Warning;
+        var window = new Main.MainWindow(f.Session, new Dialogs()) { ShowActivated = false, ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = -10000, Top = -10000 };
+        try
+        {
+            window.Show(); ((FrameworkElement)window.FindName("SidePanelRegion")).Visibility = Visibility.Visible;
+            var tabs = (TabControl)window.FindName("DetailsTabControl");
+            tabs.SelectedItem = tabs.Items.Cast<TabItem>().Single(tab => (string)tab.Header == "模拟路径");
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var vm = (MainWindowViewModel)window.DataContext;
+            var control = (WaferMap.Controls.WaferMapControl)window.FindName("MapControl");
+            var apply = control.GetType().GetMethod("ApplySelection", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            apply.Invoke(control, new object[] { new[] { 0 }, false, false });
+            var a = (Button)window.FindName("SetPathAButton"); Assert.That(a.IsEnabled); a.Command.Execute(null);
+            apply.Invoke(control, new object[] { new[] { 34 }, false, false });
+            var b = (Button)window.FindName("SetPathBButton"); Assert.That(b.IsEnabled); b.Command.Execute(null);
+            var interval = (TextBox)window.FindName("PathIntervalBox"); interval.Text = "10000";
+            var plan = (Button)window.FindName("PlanPathButton"); Assert.That(plan.IsEnabled);
+            await ((Main.Infrastructure.AsyncRelayCommand)plan.Command).ExecuteAsync();
+            Assert.That(vm.PathSimulation.TotalSteps > 0 && vm.PathSimulation.StatusText == "已规划");
+            vm.RotateCommand.Execute(null); vm.Configuration.InvertX = true;
+            Assert.That(vm.PathSimulation.TotalSteps > 0 && vm.PathSimulation.AIndex == 0);
+            await ((Main.Infrastructure.AsyncRelayCommand)((Button)window.FindName("StartPathButton")).Command).ExecuteAsync();
+            vm.PathSimulation.Advance(); vm.PathSimulation.Advance();
+            ((Button)window.FindName("PausePathButton")).Command.Execute(null);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.That(!a.IsEnabled && !b.IsEnabled && !interval.IsEnabled && !plan.IsEnabled);
+            Assert.That(((Button)window.FindName("ResumePathButton")).IsEnabled && ((Button)window.FindName("EndPathButton")).IsEnabled);
+            var follow = (CheckBox)window.FindName("PathAutoCenterCheckBox"); Assert.That(follow.IsChecked == true && follow.IsEnabled);
+            follow.IsChecked = false; Assert.That(!vm.PathSimulation.AutoCenter);
+            Assert.That(((TextBlock)window.FindName("PathStatusText")).Text == "已暂停");
+            window.Close(); Assert.That(window.IsVisible && vm.PathSimulation.IsActive);
+            if (Environment.GetEnvironmentVariable("WAFERMAP_PATH_PREVIEW") is { Length: > 0 } preview)
+            {
+                var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                bitmap.Render(window); var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+                using var stream = File.Create(preview); encoder.Save(stream);
+            }
+            vm.PathSimulation.EndCommand.Execute(null);
+            ((Button)window.FindName("ResetPathButton")).Command.Execute(null);
+            Assert.That(vm.PathSimulation.CompletedSteps == 0 && vm.PathSimulation.AIndex == 0 && vm.PathSimulation.BIndex == 34);
+            Assert.That(trace.Messages.Count == 0, string.Join(Environment.NewLine, trace.Messages));
+        }
+        finally
+        {
+            ((MainWindowViewModel)window.DataContext).PathSimulation.EndCommand.Execute(null);
+            window.Close(); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            PresentationTraceSources.DataBindingSource.Listeners.Remove(trace);
+            PresentationTraceSources.DataBindingSource.Switch.Level = oldLevel;
+        }
+    }
+
     public static async Task SampleStartupAndClose(string path)
     {
         using var f = new Fixture(); var dialogs = new Dialogs();

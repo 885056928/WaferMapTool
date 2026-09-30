@@ -691,6 +691,49 @@
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>
+                    <TabItem Header="模拟路径" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="14">
+                                <TextBlock FontSize="16" FontWeight="SemiBold" Text="模拟路径" />
+                                <TextBlock Margin="0,6,0,14" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap"
+                                    Text="八方向 A* 寻路：有芯片位置可通行，空芯片为障碍，斜走不穿过障碍夹角。" />
+                                <TextBlock Text="在地图上单选一颗芯片，分别设置起点 A 和终点 B。" TextWrapping="Wrap" />
+                                <WrapPanel Margin="0,8,0,0">
+                                    <Button x:Name="SetPathAButton" Content="设为 A 点" Margin="0,0,8,8" Command="{Binding PathSimulation.SetACommand}" />
+                                    <Button x:Name="SetPathBButton" Content="设为 B 点" Margin="0,0,8,8" Command="{Binding PathSimulation.SetBCommand}" />
+                                </WrapPanel>
+                                <TextBlock Text="起点 A" FontWeight="SemiBold" />
+                                <TextBlock Margin="0,3,0,12" Text="{Binding PathSimulation.AText}" TextWrapping="Wrap" />
+                                <TextBlock Text="终点 B" FontWeight="SemiBold" />
+                                <TextBlock Margin="0,3,0,12" Text="{Binding PathSimulation.BText}" TextWrapping="Wrap" />
+                                <TextBlock Text="每步模拟间隔（毫秒，20～10000）" />
+                                <TextBox x:Name="PathIntervalBox" Margin="0,5,0,8" IsEnabled="{Binding PathSimulation.CanConfigure}"
+                                    Text="{Binding PathSimulation.IntervalText, UpdateSourceTrigger=PropertyChanged}" />
+                                <CheckBox x:Name="PathAutoCenterCheckBox" Margin="0,0,0,12" Content="自动居中待走芯片"
+                                    IsChecked="{Binding PathSimulation.AutoCenter}" ToolTip="启用后跟随当前移动位置；运行或暂停时均可切换。" />
+                                <TextBlock Foreground="{StaticResource AccentBrush}" Text="{Binding PathSimulation.ValidationText}" TextWrapping="Wrap" />
+                                <Button x:Name="PlanPathButton" HorizontalAlignment="Left" Margin="0,8,0,12" Content="规划路径"
+                                    Command="{Binding PathSimulation.PlanCommand}" />
+                                <TextBlock Text="当前位置" />
+                                <TextBlock Margin="0,3,0,12" Text="{Binding PathSimulation.CurrentCellText}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="PathStatusText" FontSize="16" FontWeight="SemiBold" Text="{Binding PathSimulation.StatusText}" />
+                                <TextBlock Margin="0,5,0,0" Text="{Binding PathSimulation.CountsText}" />
+                                <ProgressBar Height="12" Margin="0,8,0,14" Minimum="0" Maximum="100"
+                                    Foreground="{StaticResource AccentBrush}" Background="{StaticResource LineBrush}"
+                                    Value="{Binding PathSimulation.Progress, Mode=OneWay}" />
+                                <WrapPanel>
+                                    <Button x:Name="StartPathButton" Margin="0,0,8,8" Content="开始" Command="{Binding PathSimulation.StartCommand}" />
+                                    <Button x:Name="PausePathButton" Margin="0,0,8,8" Content="暂停" Command="{Binding PathSimulation.PauseCommand}" />
+                                    <Button x:Name="ResumePathButton" Margin="0,0,8,8" Content="继续" Command="{Binding PathSimulation.ResumeCommand}" />
+                                    <Button x:Name="EndPathButton" Margin="0,0,8,8" Content="结束" Command="{Binding PathSimulation.EndCommand}" />
+                                    <Button x:Name="ResetPathButton" Margin="0,0,8,8" Content="重置" Command="{Binding PathSimulation.ResetCommand}"
+                                        ToolTip="恢复路线初始进度，保留 A/B 和模拟设置" />
+                                </WrapPanel>
+                                <TextBlock Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap"
+                                    Text="绿色 A：起点；紫色 B：终点；黄色线：待走路径；蓝色线：已走路径；白色圆圈：当前位置。每段直走或斜走均计一步。" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
                 </TabControl>
             </Grid>
         </Grid>

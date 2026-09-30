@@ -108,7 +108,7 @@ public partial class MainWindow : Window
         if (e.PropertyName != nameof(MainWindowViewModel.IsSidePanelPinned)) return;
         _sidePanelHideTimer.Stop();
         if (_viewModel.IsSidePanelPinned) OpenSidePanel();
-        else if (SidePanelRegion.Visibility == Visibility.Visible && !SidePanelRegion.IsMouseOver && !_viewModel.Picking.IsActive)
+        else if (SidePanelRegion.Visibility == Visibility.Visible && !SidePanelRegion.IsMouseOver && !_viewModel.IsSimulationActive)
             _sidePanelHideTimer.Start();
     }
     private void OnSidePanelMouseEnter(object sender, MouseEventArgs e) => _sidePanelHideTimer.Stop();
@@ -116,12 +116,12 @@ public partial class MainWindow : Window
     {
         _sidePanelHideTimer.Stop();
         // 模拟控制位于面板内，运行或暂停时保持面板可见以便立即结束。
-        if (SidePanelRegion.Visibility == Visibility.Visible && !_viewModel.IsSidePanelPinned && !_viewModel.Picking.IsActive) _sidePanelHideTimer.Start();
+        if (SidePanelRegion.Visibility == Visibility.Visible && !_viewModel.IsSidePanelPinned && !_viewModel.IsSimulationActive) _sidePanelHideTimer.Start();
     }
     private void OnSidePanelHideTimerTick(object? sender, EventArgs e)
     {
         // 固定模式和模拟期间都不自动收起，保持操作入口可用。
-        if (_viewModel.IsSidePanelPinned || _viewModel.Picking.IsActive) { _sidePanelHideTimer.Stop(); return; }
+        if (_viewModel.IsSidePanelPinned || _viewModel.IsSimulationActive) { _sidePanelHideTimer.Stop(); return; }
         _sidePanelHideTimer.Stop();
         if (!SidePanelRegion.IsMouseOver) CloseSidePanel();
     }

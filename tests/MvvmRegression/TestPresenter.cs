@@ -25,6 +25,18 @@ internal sealed class TestPresenter : IWaferMapPresenter
     }
     public void UpdatePicking(int pickedCount, int? currentIndex) { PickingCount = pickedCount; PickingCurrent = currentIndex; }
     public void ClearPicking() { PickingPath = Array.Empty<int>(); PickingCount = 0; PickingCurrent = null; }
+    public IReadOnlyList<int> MovementPath { get; private set; } = Array.Empty<int>();
+    public int MovementStep { get; private set; }
+    public int? MovementA { get; private set; }
+    public int? MovementB { get; private set; }
+    public bool FailMovement { get; set; }
+    public void SetMovementPath(IReadOnlyList<int> path, int? startIndex, int? endIndex)
+    {
+        if (FailMovement) throw new InvalidOperationException("Movement presenter failure");
+        MovementPath = path.ToArray(); MovementStep = 0; MovementA = startIndex; MovementB = endIndex; ClearPicking();
+    }
+    public void UpdateMovementStep(int completedSteps) => MovementStep = completedSteps;
+    public void ClearMovement() { MovementPath = Array.Empty<int>(); MovementStep = 0; MovementA = null; MovementB = null; }
     public void SetDocument(WaferMapDocument document, bool preserveViewport) { Document = document; Preserved = preserveViewport; }
     public void ApplyRules(BinRuleSet rules, BinCategoryVisibility visibility, string profileName) { }
     public void ApplyDisplayOptions(DisplayOptions options)
