@@ -32,6 +32,10 @@ dotnet run --project .\src\Main\Main.csproj -c Release
 - Classic: X/Y header followed by a whitespace-separated matrix.
 - RowData: COLCT/ROWCT headers followed by `RowData:` matrix rows. Default semantics are `___` = no die, `001` = Pass, and `$$$` = picked die excluded from Pass/Fail and yield statistics.
 
+保存 Classic 和 RowData 文件时，会在矩阵前写入可选的 `WaferMapToolRules` JSON 扩展头，用于还原各 Bin 的分类与统计规则；软件仍可打开不含该扩展头的旧文件。
+
+良率仅使用参与良率计算的 Pass 数除以参与良率计算的非空芯片数；排除良率不会减少分类总数，全部排除时良率为 0%。
+
 Parser limits: 4,000,000 cells, 67,108,864 UTF-16 characters, and 65,536 distinct bin symbols per map. Limits are checked before matrix allocations; invalid dimensions and excess symbols produce parse errors. RowData headers accept whitespace around the colon. These parser limits do not bound the initial file read or PNG export memory.
 
 Unreadable or invalid settings fall back to defaults even if backup fails. Successful recovery backups have unique filenames; a failed backup is reported without claiming a backup exists.

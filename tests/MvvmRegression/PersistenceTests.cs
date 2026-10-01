@@ -3,6 +3,91 @@ namespace MvvmRegression;
 internal static class PersistenceTests
 {
     [Case("Persistence")]
+    public static async Task InvalidImportedProfilesPreserveSessionAndSavedSettings()
+    {
+        using var f = new Fixture();
+        await f.Load();
+        f.Session.SaveProfile();
+        var disk = System.IO.File.ReadAllText(f.File("settings.json"));
+        var rules = f.Session.CurrentRules;
+        foreach (var json in new[]
+        {
+            "{\"Name\":\"Bad\",\"BinRules\":[{\"Symbol\":\"$\",\"DisplayName\":null}]}",
+            "{\"Name\":\"Bad\",\"BinRules\":[{\"Symbol\":\"$\",\"Category\":999}]}",
+            "{\"Name\":\"Bad\",\"BinRules\":[null]}",
+            "{\"Name\":\"Bad\",\"BinRules\":[{\"Symbol\":\"a b\"}]}",
+            "{\"Name\":\"Bad\",\"BinRules\":[{\"Symbol\":\"\"}]}",
+            "{\"Name\":\"Bad\",\"BinRules\":[{\"Symbol\":\"$\"},{\"Symbol\":\"$\"}]}",
+            "{\"Name\":null}",
+            "{\"Name\":\"Bad\",\"Display\":{\"CellGap\":1}}"
+        })
+        {
+            System.IO.File.WriteAllText(f.File("profile.json"), json);
+            await Assert.Throws<System.Text.Json.JsonException>(() => { f.Session.ImportProfile(f.File("profile.json")); return Task.CompletedTask; });
+            Assert.That(f.Session.ActiveProfileName == "Default" && f.Session.ProfileNames.Count == 1);
+            Assert.That(ReferenceEquals(rules, f.Session.CurrentRules));
+            Assert.That(System.IO.File.ReadAllText(f.File("settings.json")) == disk);
+        }
+    }
+
+    [Case("Persistence")]
+    public static void InvalidStoredProfileIsBackedUpAndLegacyDefaultsStillLoad()
+    {
+        using var f = new Fixture();
+        var store = new WaferMap.Configuration.WaferMapSettingsStore(f.File("loaded.json"));
+        var invalid = "{\"Profiles\":[{\"Name\":\"Bad\",\"BinRules\":[{\"Symbol\":\"$\",\"DisplayName\":null}]}]}";
+        System.IO.File.WriteAllText(store.SettingsPath, invalid);
+        Assert.That(store.Load().ActiveProfile.Name == "Default" && store.LastLoadWarning is not null);
+        Assert.That(store.LastLoadBackupPath is not null && System.IO.File.ReadAllText(store.LastLoadBackupPath) == invalid);
+        Assert.That(System.IO.File.ReadAllText(store.SettingsPath) == invalid);
+        System.IO.File.WriteAllText(store.SettingsPath, "{\"Profiles\":[{\"Name\":\"Legacy\",\"BinRules\":null,\"Display\":null}]}");
+        var loaded = store.Load();
+        Assert.That(store.LastLoadWarning is null && loaded.ActiveProfile.Name == "Legacy");
+        Assert.That(loaded.ActiveProfile.BinRules is not null && loaded.ActiveProfile.Display is not null);
+    }
+
+    [Case("Persistence")]
+    public static async Task FailedMapSaveKeepsOriginalErrorAndRemovesTemporaryFile()
+    {
+        using var f = new Fixture();
+        await f.Load();
+        var path = f.File("blocked.txt");
+        Directory.CreateDirectory(path);
+        await Assert.Throws<UnauthorizedAccessException>(() => f.Session.SaveModifiedAsync(path));
+        Assert.That(!Directory.EnumerateFiles(f.Root, ".blocked.txt.*.tmp").Any());
+    }
+
+    [Case("Persistence")]
+    public static async Task ClassicRulesSurviveFreshSessionAndRepeatedSave()
+    {
+        using var f = new Fixture();
+        await f.Load("X:3\nY:1\n$ K .\n");
+        var pass = f.Session.RuleRows.Single(row => row.Symbol == "$");
+        pass.Category = BinCategory.Fail;
+        var fail = f.Session.RuleRows.Single(row => row.Symbol == "K");
+        fail.Category = BinCategory.Custom;
+        fail.IncludeInStatistics = false;
+        fail.ExcludeFromYield = true;
+        Assert.That(f.Session.ApplyRuleChanges() && f.Session.IsDirty);
+        await f.Session.SaveModifiedAsync(f.File("classic.txt"));
+        Assert.That(!f.Session.IsDirty);
+        for (var round = 0; round < 2; round++)
+        {
+            // 使用独立配置重开，避免原会话的内存规则掩盖文件规则丢失。
+            var fresh = new WaferMap.ViewModels.WaferMapSession(f.File($"fresh-{round}.json"));
+            await fresh.LoadFileAsync(f.File("classic.txt"));
+            Assert.That(fresh.CurrentDocument!.Format == WaferMapFormat.Classic);
+            Assert.That(fresh.CurrentDocument.GetSymbol(0, 0) == "$" && fresh.CurrentDocument.GetSymbol(1, 0) == "K");
+            Assert.That(fresh.CurrentRules.GetRule("$").Category == BinCategory.Fail, "Classic 文件应保留修改后的分类");
+            var rule = fresh.CurrentRules.GetRule("K");
+            Assert.That(rule.Category == BinCategory.Custom && !rule.IncludeInStatistics && rule.ExcludeFromYield);
+            Assert.That(fresh.Statistics.PassCount == 0 && fresh.Statistics.FailCount == 1);
+            Assert.That(fresh.CurrentDocument.Metadata.HeaderFail == 1);
+            await fresh.SaveModifiedAsync(f.File("classic.txt"));
+        }
+    }
+
+    [Case("Persistence")]
     public static async Task RowDataRuleEditsSurviveReload()
     {
         using var f = new Fixture();
@@ -32,11 +117,18 @@ internal static class PersistenceTests
         using var f = new Fixture();
         await f.Load();
         var document = f.Session.CurrentDocument;
-        foreach (var payload in new[] { "null", "[null]", "[{\"Symbol\":\"3\",\"Category\":99}]", "[{\"Symbol\":\"3\"},{\"Symbol\":\"3\"}]" })
+        foreach (var payload in new[] { "null", "[null]", "[{\"Symbol\":\"3\",\"DisplayName\":null}]", "[{\"Symbol\":\"3\",\"Category\":99}]", "[{\"Symbol\":\"3\"},{\"Symbol\":\"3\"}]" })
         {
-            System.IO.File.WriteAllText(f.File("invalid.txt"), $"COLCT:1\nROWCT:1\nWaferMapToolRules:{payload}\nRowData:3\n");
-            await Assert.Throws<WaferMap.Parsing.WaferMapParseException>(() => f.Session.LoadFileAsync(f.File("invalid.txt")));
-            Assert.That(ReferenceEquals(document, f.Session.CurrentDocument));
+            foreach (var text in new[]
+            {
+                $"COLCT:1\nROWCT:1\nWaferMapToolRules:{payload}\nRowData:3\n",
+                $"X:1\nY:1\nWaferMapToolRules:{payload}\n3\n"
+            })
+            {
+                System.IO.File.WriteAllText(f.File("invalid.txt"), text);
+                await Assert.Throws<WaferMap.Parsing.WaferMapParseException>(() => f.Session.LoadFileAsync(f.File("invalid.txt")));
+                Assert.That(ReferenceEquals(document, f.Session.CurrentDocument));
+            }
         }
     }
 

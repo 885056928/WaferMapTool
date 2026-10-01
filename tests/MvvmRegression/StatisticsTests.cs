@@ -3,6 +3,43 @@ namespace MvvmRegression;
 internal static class StatisticsTests
 {
     [Case("Statistics")]
+    public static async Task ExcludedPassDoesNotInflateYieldInAnySummary()
+    {
+        using var f = new Fixture();
+        await f.Load("COLCT:4\nROWCT:1\nRowData:001 $$$ $$$ 002\n");
+        f.Session.RuleRows.Single(row => row.Symbol == "$$$").Category = WaferMap.Models.BinCategory.Pass;
+        f.Session.ApplyRuleChanges();
+        f.Session.SetSelection(new[] { 0, 1, 2, 3 });
+        foreach (var stats in new[] { f.Session.Statistics, f.Session.FilteredStatistics, f.Session.SelectionStatistics })
+        {
+            Assert.That(stats.PassCount == 3 && stats.FailCount == 1, "排除良率不能减少分类总数");
+            Assert.That(stats.HasDieCount == 2 && stats.YieldPercent == 50, "良率只应使用参与计算的 Pass 芯片");
+        }
+    }
+
+    [Case("Statistics")]
+    public static async Task ExcludedNoDieDoesNotSubtractYieldDenominatorTwice()
+    {
+        using var f = new Fixture();
+        await f.Load("X:3\nY:1\n$ K .\n");
+        f.Session.RuleRows.Single(row => row.Symbol == ".").ExcludeFromYield = true;
+        f.Session.ApplyRuleChanges();
+        Assert.That(f.Session.Statistics.NoDieCount == 1 && f.Session.Statistics.HasDieCount == 2);
+        Assert.That(f.Session.Statistics.YieldPercent == 50, "空芯片只能排除一次");
+    }
+
+    [Case("Statistics")]
+    public static async Task AllExcludedPassHasZeroYield()
+    {
+        using var f = new Fixture();
+        await f.Load("COLCT:2\nROWCT:1\nRowData:$$$ $$$\n");
+        f.Session.RuleRows.Single(row => row.Symbol == "$$$").Category = WaferMap.Models.BinCategory.Pass;
+        f.Session.ApplyRuleChanges();
+        Assert.That(f.Session.Statistics.PassCount == 2 && f.Session.Statistics.HasDieCount == 0);
+        Assert.That(f.Session.Statistics.YieldPercent == 0);
+    }
+
+    [Case("Statistics")]
     public static async Task NamedRowDataUsesFilePassDefinitions()
     {
         using var f = new Fixture();

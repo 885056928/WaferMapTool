@@ -125,7 +125,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     {
         if (changed) Statistics.SetSavedHeaderStatistics(false);
         _map.ApplyRules(_session.CurrentRules, _session.CategoryVisibility, _session.ActiveProfileName);
-        Editing.Refresh(); Statistics.Refresh(); RefreshState();
+        Search.RefreshMatches(); Editing.Refresh(); Statistics.Refresh(); RefreshState();
     }
     private void OnDisplayChanged(object? sender, EventArgs e)
     {
@@ -140,7 +140,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     {
         _map.SetDocument(_session.CurrentDocument!, true);
         _map.ApplyRules(_session.CurrentRules, _session.CategoryVisibility, _session.ActiveProfileName);
-        Configuration.Refresh(); Statistics.SetSavedHeaderStatistics(false); RefreshState();
+        Search.RefreshMatches(); Configuration.Refresh(); Statistics.SetSavedHeaderStatistics(false); RefreshState();
     }
     private void OnSelection(object? sender, IReadOnlyList<int> indices)
     {

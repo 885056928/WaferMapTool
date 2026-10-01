@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -55,7 +56,8 @@ public static class WaferMapWriter
             catch (Exception exception) when (
                 exception is IOException or UnauthorizedAccessException)
             {
-                // Best-effort cleanup: never mask the original write/move failure.
+                // 清理失败保留诊断信息，但不能覆盖真正导致保存失败的写入或移动异常。
+                Trace.TraceWarning($"晶圆地图临时文件清理失败：{temporaryPath}。{exception}");
             }
         }
     }
@@ -74,6 +76,8 @@ public static class WaferMapWriter
         builder.AppendLine($"FAIL      : {statistics.FailCount}");
         builder.AppendLine($"X         : {document.Width}");
         builder.AppendLine($"Y         : {document.Height}");
+        // 与 RowData 共用可选规则扩展头，独立重开文件也能还原分类和统计语义。
+        builder.AppendLine($"{RulesHeader}:{JsonSerializer.Serialize(document.Symbols.Select(rules.GetRule))}");
         builder.AppendLine();
         AppendMatrix(builder, document);
         return builder.ToString();

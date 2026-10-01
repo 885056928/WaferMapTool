@@ -4,6 +4,39 @@ namespace MvvmRegression;
 internal static class SearchTests
 {
     [Case("Search")]
+    public static async Task EditingRefreshesAppliedQueryWithoutMovingViewportOrUsingDraft()
+    {
+        using var f = new Fixture(); await f.Load("X:3\nY:1\n$ K $\n");
+        var map = new TestPresenter();
+        using var vm = new MainWindowViewModel(f.Session, new Dialogs(), new Edits(), map, new());
+        vm.Search.SearchText = "$"; vm.Search.SearchCommand.Execute(null);
+        vm.Search.ToggleHighlightCommand.Execute("$");
+        vm.Search.SearchText = "K"; // 尚未执行搜索的草稿不应替换已执行的查询。
+        map.Select(new[] { 0 }); vm.Editing.NewBinText = "K"; vm.Editing.ApplyCommand.Execute(null);
+        Assert.That(map.Matches.SequenceEqual(new[] { 2 }), "编辑后不得保留不匹配的芯片标记");
+        Assert.That(map.Centered == 0 && map.Highlight == "$", "重新匹配不应自动平移或清除图例高亮");
+        vm.Search.NextCommand.Execute(null); Assert.That(map.Centered == 2);
+        map.Select(new[] { 2 }); vm.Editing.NewBinText = "K"; vm.Editing.ApplyCommand.Execute(null);
+        Assert.That(map.Matches.Count == 0 && !vm.Search.NextCommand.CanExecute(null) && !vm.Search.PreviousCommand.CanExecute(null));
+    }
+
+    [Case("Search")]
+    public static async Task RenamingRulesRefreshesMatchesAndKeepsNavigationAnchor()
+    {
+        using var f = new Fixture(); await f.Load("X:3\nY:1\n$ K $\n");
+        var map = new TestPresenter();
+        using var vm = new MainWindowViewModel(f.Session, new Dialogs(), new Edits(), map, new());
+        vm.Search.SearchText = "Pass"; vm.Search.SearchCommand.Execute(null);
+        vm.Search.NextCommand.Execute(null); Assert.That(map.Centered == 2);
+        vm.Configuration.RuleRows.Single(row => row.Symbol == "K").DisplayName = "Pass Reject";
+        Assert.That(map.Matches.SequenceEqual(new[] { 0, 1, 2 }) && map.Centered == 2);
+        vm.Search.NextCommand.Execute(null); Assert.That(map.Centered == 0, "新增匹配不应改变当前导航锚点");
+        vm.Configuration.RuleRows.Single(row => row.Symbol == "$").DisplayName = "Good";
+        Assert.That(map.Matches.SequenceEqual(new[] { 1 }) && map.Centered == 0);
+        vm.Search.PreviousCommand.Execute(null); Assert.That(map.Centered == 1);
+    }
+
+    [Case("Search")]
     public static async Task CoordinatesNamesAndEmptyQueries()
     {
         using var f = new Fixture(); await f.Load("X:2\nY:2\nA B\nB A\n");

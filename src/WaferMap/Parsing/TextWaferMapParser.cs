@@ -7,7 +7,7 @@ namespace WaferMap.Parsing;
 public sealed class TextWaferMapParser
 {
     private static readonly Regex HeaderRegex = new(
-        @"^\s*(?<key>DEVICE|Lot No|WAFERID|FLAT ZONE|PASS|FAIL|X|Y)\s*:\s*(?<value>.*?)\s*$",
+        @"^\s*(?<key>DEVICE|Lot No|WAFERID|FLAT ZONE|PASS|FAIL|X|Y|WaferMapToolRules)\s*:\s*(?<value>.*?)\s*$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     public WaferMapDocument Parse(string text)
@@ -145,7 +145,16 @@ public sealed class TextWaferMapParser
             ParseNullableInt(GetHeader(headers, "PASS"), headers.GetValueOrDefault("PASS").Line, "PASS"),
             ParseNullableInt(GetHeader(headers, "FAIL"), headers.GetValueOrDefault("FAIL").Line, "FAIL"),
             columns,
-            rows);
+            rows)
+        {
+            // 旧 Classic 文件无需扩展头；存在时交给会话沿用已有规则校验和覆盖流程。
+            AdditionalHeaders = headers.TryGetValue("WaferMapToolRules", out var savedRules)
+                ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["WaferMapToolRules"] = savedRules.Value
+                }
+                : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        };
 
         return new WaferMapDocument(metadata, symbols, cellIds, WaferMapFormat.Classic);
     }

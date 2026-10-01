@@ -11,7 +11,10 @@ public sealed record WaferMapStatistics(
 {
     public int StatisticsIncludedCells { get; init; }
 
-    public double YieldPercent => HasDieCount == 0 ? 0 : PassCount * 100d / HasDieCount;
+    /// <summary>Pass 总数中不参与良率计算的数量；默认零以保留既有构造调用的语义。</summary>
+    public int ExcludedPassCount { get; init; }
+
+    public double YieldPercent => HasDieCount == 0 ? 0 : (PassCount - ExcludedPassCount) * 100d / HasDieCount;
 
     public static WaferMapStatistics Empty { get; } = new(
         0,

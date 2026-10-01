@@ -145,7 +145,8 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
             var symbols = new HashSet<string>(StringComparer.Ordinal);
             foreach (var rule in importedRules)
             {
-                if (rule is null || string.IsNullOrWhiteSpace(rule.Symbol)
+                // 文件规则与 JSON 方案一样不能带入空显示名称，否则按名称搜索会失败。
+                if (rule is null || rule.DisplayName is null || string.IsNullOrWhiteSpace(rule.Symbol)
                     || rule.Symbol.Any(char.IsWhiteSpace) || !Enum.IsDefined(rule.Category)
                     || !symbols.Add(rule.Symbol))
                     throw new WaferMapParseException("Invalid saved Bin rule.");

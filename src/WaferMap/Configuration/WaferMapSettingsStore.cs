@@ -52,6 +52,11 @@ public sealed class WaferMapSettingsStore
                 throw new JsonException("Settings contain no usable profiles.");
             }
 
+            foreach (var profile in settings.Profiles)
+            {
+                ValidateProfile(profile);
+            }
+
             return settings;
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
@@ -101,7 +106,37 @@ public sealed class WaferMapSettingsStore
 
         var profile = JsonSerializer.Deserialize<WaferMapProfile>(File.ReadAllText(path), JsonOptions)
             ?? throw new JsonException("Profile file contains no profile.");
+        ValidateProfile(profile);
         return profile;
+    }
+
+    /// <summary>
+    /// 在导入或启动加载边界校验方案，避免无效规则进入持久化配置后才在搜索等流程中失败。
+    /// </summary>
+    private static void ValidateProfile(WaferMapProfile profile)
+    {
+        if (string.IsNullOrWhiteSpace(profile.Name))
+            throw new JsonException("方案名称不能为空。");
+
+        // 沿用旧配置对缺省规则列表和显示选项的兼容策略。
+        profile.BinRules ??= new();
+        profile.Display ??= new();
+        if (!double.IsFinite(profile.Display.CellGap) || profile.Display.CellGap is < 0 or > 0.95)
+            throw new JsonException("芯片间隙必须在 0 到 0.95 之间。");
+
+        var symbols = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var rule in profile.BinRules)
+        {
+            if (rule is null || string.IsNullOrWhiteSpace(rule.Symbol)
+                || rule.Symbol.Any(char.IsWhiteSpace))
+                throw new JsonException("Bin 规则必须包含非空且不含空白字符的符号。");
+            if (!symbols.Add(rule.Symbol))
+                throw new JsonException($"Bin 符号重复：{rule.Symbol}。");
+            if (!Enum.IsDefined(rule.Category))
+                throw new JsonException($"Bin {rule.Symbol} 的分类无效。");
+            if (rule.DisplayName is null)
+                throw new JsonException($"Bin {rule.Symbol} 的显示名称不能为 null。");
+        }
     }
 
     public void ExportProfile(WaferMapProfile profile, string path)

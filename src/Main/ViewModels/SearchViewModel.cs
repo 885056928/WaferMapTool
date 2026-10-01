@@ -16,6 +16,7 @@ internal sealed class SearchViewModel : ObservableObject, IDisposable
     private readonly IWaferMapPresenter _map;
     private string _searchText = "";
     private string? _highlight;
+    private string? _appliedQuery;
     private IReadOnlyList<int> _matches = Array.Empty<int>();
     private int _index = -1;
 
@@ -53,19 +54,42 @@ internal sealed class SearchViewModel : ObservableObject, IDisposable
     private void Search()
     {
         if (_session.CurrentDocument is not { } document) return;
-        _matches = WaferMapSearchService.Search(document, _session.CurrentRules, SearchText);
+        _appliedQuery = SearchText;
+        _matches = WaferMapSearchService.Search(document, _session.CurrentRules, _appliedQuery);
         _index = _matches.Count > 0 ? 0 : -1;
         _map.SetSearchMatches(_matches);
         if (_index >= 0) _map.CenterOnCell(_matches[_index]);
         RefreshCommands();
     }
     /// <summary>
+    /// 编辑或规则变更完成后同步已执行查询；保留导航锚点且不自动居中，输入草稿不参与重算。
+    /// </summary>
+    public void RefreshMatches()
+    {
+        if (_appliedQuery is null || _session.CurrentDocument is not { } document) return;
+        var previousCell = _index >= 0 ? _matches[_index] : -1;
+        _matches = WaferMapSearchService.Search(document, _session.CurrentRules, _appliedQuery);
+        _index = -1;
+        for (var index = 0; index < _matches.Count; index++)
+        {
+            if (_matches[index] != previousCell) continue;
+            _index = index;
+            break;
+        }
+        _map.SetSearchMatches(_matches);
+        RefreshCommands();
+    }
+
+    /// <summary>
     /// 按偏移循环访问匹配项；命令仅在存在匹配且操作空闲时可用。
     /// </summary>
     private void Navigate(int offset)
     {
         if (_matches.Count == 0) return;
-        _index = (_index + offset + _matches.Count) % _matches.Count;
+        // 原导航项已不匹配时，下一项从首项开始，上一项从末项开始。
+        _index = _index < 0
+            ? offset > 0 ? 0 : _matches.Count - 1
+            : (_index + offset + _matches.Count) % _matches.Count;
         _map.CenterOnCell(_matches[_index]);
     }
 
@@ -74,7 +98,7 @@ internal sealed class SearchViewModel : ObservableObject, IDisposable
     /// </summary>
     public void Clear()
     {
-        SearchText = ""; _matches = Array.Empty<int>(); _index = -1;
+        SearchText = ""; _appliedQuery = null; _matches = Array.Empty<int>(); _index = -1;
         _map.SetSearchMatches(_matches); RefreshCommands();
     }
     /// <summary>

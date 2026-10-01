@@ -51,6 +51,7 @@ public static class WaferMapStatisticsCalculator
         var fail = 0;
         var custom = 0;
         var excludedFromYield = 0;
+        var excludedPass = 0;
         var ids = document.CellSymbolIds.Span;
         IEnumerable<int> indices = selectedIndices ?? Enumerable.Range(0, document.CellCount);
 
@@ -86,7 +87,8 @@ public static class WaferMapStatisticsCalculator
                 continue;
             }
 
-            if (rule.ExcludeFromYield)
+            // 空芯片已由 noDie 排除，不能再次扣减良率分母。
+            if (rule.ExcludeFromYield && rule.Category != BinCategory.NoDie)
             {
                 excludedFromYield++;
             }
@@ -98,6 +100,8 @@ public static class WaferMapStatisticsCalculator
                     break;
                 case BinCategory.Pass:
                     pass++;
+                    // 分类总数保留，只有良率分子排除不参与计算的 Pass 芯片。
+                    if (rule.ExcludeFromYield) excludedPass++;
                     break;
                 case BinCategory.Custom:
                     custom++;
@@ -118,7 +122,8 @@ public static class WaferMapStatisticsCalculator
             custom,
             binCounts)
         {
-            StatisticsIncludedCells = includedTotal
+            StatisticsIncludedCells = includedTotal,
+            ExcludedPassCount = excludedPass
         };
     }
 }
