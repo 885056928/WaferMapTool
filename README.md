@@ -28,18 +28,39 @@ dotnet build .\WaferMapTool.sln -c Release
 dotnet run --project .\src\Main\Main.csproj -c Release
 ```
 
-## 支持的文本格式
+## 可配置文本地图解析
 
-- Classic：以 X/Y 文件头声明尺寸，后接由空白字符分隔的矩阵。
-- RowData：以 COLCT/ROWCT 文件头声明尺寸，后接以 `RowData:` 开头的矩阵行。默认规则为：`___` 表示无芯片，`001` 表示良品（Pass），`$$$` 表示已挑芯片，不计入良品、坏品及良率统计。
+软件通过统一配置流程读取二维文本矩阵，导入后转换为内部 RowData 地图。自动模式内置 Classic 空白分隔、RowData、带前缀单字符、WAFER_MAP、CRRC Empty/CRC、KPR 和带 `//` 文件头的 mapping 结构；识别依据文本内容，不依赖文件名。
 
-保存 Classic 和 RowData 文件时，会在矩阵前写入可选的 `WaferMapToolRules` JSON 扩展头，用于还原各 Bin 的分类与统计规则；软件仍可打开不含该扩展头的旧文件。
+自定义客户方案的操作：
 
-良率仅使用参与良率计算的 Pass 数除以参与良率计算的非空芯片数；排除良率不会减少分类总数，全部排除时良率为 0%。
+1. 在“符号规则”页新建或选择方案，填写完整 Bin 符号并点击“新增 Bin”。无需先打开文件；可修改分类、名称、颜色、可见性、统计参与及“排除率”（排除良率）。
+2. 在“文本解析”页选择“自定义配置”。选择单字符、空白分隔或指定分隔符；`001`、`___`、`$$$`、`F2` 等多字符符号应选分隔模式。
+3. 设置数据行前缀，例如 `DataRow:`；多个前缀每行填写一个，允许冒号两侧空白。也可设置数据区开始/结束标记，留空则读取连续裸矩阵。
+4. 默认“以实际矩阵为准”；文件头尺寸不一致时保留声明值并提示。如客户文件要求一致，选择“与文件头严格一致”并配置行列映射。
+5. 选择样例“试解析”，核对实际尺寸、源行范围、Bin 数量和诊断；试解析不会替换当前地图。配置或规则修改后结果标记过期，需重新试解析。
+6. 点击“保存方案”。方案可通过 JSON 导入、导出，旧 JSON 自动补默认解析设置并保留原有规则及显示选项。重新打开客户文件时应用所选方案；修改设置不会自动重解析已打开地图。
 
-解析限制：每张地图最多包含 4,000,000 个单元格、67,108,864 个 UTF-16 字符和 65,536 种不同的 Bin 符号。分配矩阵内存前会检查这些限制；无效尺寸或符号数量超限会产生解析错误。RowData 文件头允许冒号两侧存在空白字符。这些解析限制不约束初始文件读取或 PNG 导出的内存占用。
+例如单字符客户地图可以配置：
 
-配置无法读取或内容无效时，软件会使用默认配置，即使备份失败也能继续恢复。成功备份使用唯一文件名；备份失败时会提示原因，不会声称已生成备份。
+| 符号 | 分类 | 说明 |
+| --- | --- | --- |
+| `.` | NoDie | 没有芯片 |
+| `1` | Pass 或 Custom | 按客户定义选择，有芯片不自动等于良品 |
+| `$` | Custom | 名称“已挑芯片”，勾选排除良率 |
+| `X` | Fail | 不良芯片 |
+
+CSV 使用指定分隔符（逗号），支持单行字段引号和双引号转义。连续及末尾空字段保留原位置；需明确映射到已配置的 NoDie 符号，否则报错。未知符号、错行宽、缺失结束标记会报告错误，不跳过异常矩阵行、不补齐或裁剪矩阵。自动模式无法唯一解释矩阵时，需选择明确预置或自定义分词方式。
+
+元数据映射在设置页每行填写 `字段|别名|分隔符|头前缀`，例如 `设备|Device Name|:|`、`批次|Lot ID|:|`、`列数|Column Count|:|//`。可映射设备、批次、晶圆号、方向、行列和源计数；预置已覆盖常见别名及同行 Column/Row。配置使用字面规则，不执行脚本。
+
+文件中的 `WaferMapToolRules` 优先恢复该文件自身规则；客户明确配置优先于来源初始分类；来源 BinInformation 可初始化未配置符号。未知分类标记待确认，不通过文件名、数值大小或 Total Pass 推断良品。来源尺寸/数量可能过时，只提示差异，不改变矩阵以凑数量。
+
+所有导入地图保存为规范化 RowData 文本，包含完整符号矩阵、元数据及 `WaferMapToolRules`；不恢复客户原始排版。Classic 和其他旧输入仍可通过预置打开。良率使用未排除的 Pass 数除以未排除的非空芯片数；排除良率不减少分类总数，全部排除时良率为 0%。
+
+范围仅为二维文本矩阵及常见单行 CSV，不支持坐标列表、二进制、Excel、XML 或 OCR。每张地图最多 4,000,000 个单元格、67,108,864 个 UTF-16 字符和 65,536 种 Bin；在矩阵分配前检查上限。这些限制不约束初始文件读取或 PNG 导出的内存占用。
+
+配置无法读取或内容无效时使用默认配置，并尝试生成唯一备份；备份失败会提示原因。
 
 ## 回归验证
 
@@ -49,7 +70,7 @@ dotnet run --project .\src\Main\Main.csproj -c Release
 dotnet run --project .\tests\BoundaryRegression -- .\samples\0514.txt .\samples\KQ06005_04.txt
 ```
 
-验证内容包括真实文件锁下的配置恢复、备份保留、解析边界和两种样例格式。验证失败时返回非零退出码。应用解决方案仍仅包含两个正式项目。
+验证内容包括真实文件锁下的配置恢复、备份保留、自定义配置、CSV 与矩阵边界。验证失败时返回非零退出码。应用解决方案仍仅包含两个正式项目。
 
 在安装 .NET 桌面运行时的 Windows 环境中运行导出验证：
 
@@ -64,11 +85,13 @@ dotnet run --project .\tests\ExportRegression -c Release
 ```powershell
 dotnet run --project .\tests\MvvmRegression -c Release
 dotnet run --project .\tests\MvvmRegression -c Release -- --group Window
+dotnet run --project .\tests\MvvmRegression -c Release -- --group Import
+dotnet run --project .\tests\MvvmRegression -c Release -- --group Samples
 dotnet run --project .\tests\MvvmRegression -c Release -- --smoke samples/0514.txt
 dotnet run --project .\tests\MvvmRegression -c Release -- --smoke samples/KQ06005_04.txt
 ```
 
-回归程序使用真实的 STA 调度器和临时配置，验证命令、方案规则、搜索与编辑、保存与关闭决策、后台导出、DataGrid 待提交输入以及窗口绑定。样例冒烟模式会注入临时配置并创建正式窗口，等待窗口正常关闭；它不能替代手动启动应用或界面目视检查。测试覆盖范围及剩余手动检查项请参见[验证清单](docs/testing/main-mvvm-smoke-checklist.md)。
+回归程序使用真实的 STA 调度器和临时配置，验证命令、方案规则、搜索与编辑、保存与关闭决策、后台导出、DataGrid 待提交输入以及窗口绑定。Samples 组要求本地 samples 中完整的 18 个客户样例存在，并核对尺寸、逐 Bin 数量、矩阵顺序和独立会话保存重开；客户样例不自动上传仓库。样例冒烟模式会注入临时配置并创建正式窗口，等待窗口正常关闭；它不能替代手动启动应用或界面目视检查。测试覆盖范围及剩余手动检查项请参见[验证清单](docs/testing/main-mvvm-smoke-checklist.md)。
 
 WPF 项目目标框架为 `net10.0-windows10.0.19041.0`，用于选择 SkiaSharp.Views.WPF 4.152.0 提供的现代 .NET 资源。应用、类库和 WPF 测试项目的目标框架应保持一致；未指定 Windows 平台版本时，会回退到旧版 .NET Framework 资源并产生 NU1701 警告。
 
@@ -84,7 +107,7 @@ dotnet run --project .\src\Main\Main.csproj -c Release -- "H:\maps\KQ06005_04.tx
 
 - 使用可配置的 Bin 规则解析晶圆地图文本文件。
 - 在设置面板中修改选中芯片的 Bin。
-- 按原文本格式保存修改后的地图。
+- 将客户地图导入并保存为软件的规范化 RowData 文本。
 - 支持平移、缩放、适应窗口、旋转、镜像、悬停查看、框选、搜索和筛选。
 - 按住 Ctrl 累加多次框选或切换单个位置的选中状态，并支持反选。
 - 设置面板默认自动隐藏，可通过固定图标切换为固定显示。

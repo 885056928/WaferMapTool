@@ -121,6 +121,8 @@ public sealed class WaferMapSettingsStore
         // 沿用旧配置对缺省规则列表和显示选项的兼容策略。
         profile.BinRules ??= new();
         profile.Display ??= new();
+        profile.TextImport ??= new();
+        profile.TextImport.Validate();
         if (!double.IsFinite(profile.Display.CellGap) || profile.Display.CellGap is < 0 or > 0.95)
             throw new JsonException("芯片间隙必须在 0 到 0.95 之间。");
 

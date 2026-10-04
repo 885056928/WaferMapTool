@@ -12,7 +12,7 @@ internal sealed class WpfUserDialogService(Func<Window?> owner) : IUserDialogSer
             FilePurpose.ImportProfile or FilePurpose.ExportProfile => (".json", "JSON (*.json)|*.json"),
             FilePurpose.ExportCsv => (".csv", "CSV (*.csv)|*.csv"),
             FilePurpose.ExportPng => (".png", "PNG (*.png)|*.png"),
-            _ => (".txt", "WaferMap text (*.txt)|*.txt|All files (*.*)|*.*")
+            _ => (".txt", "晶圆地图文本 (*.txt;*.csv;*.cp1)|*.txt;*.csv;*.cp1|所有文件 (*.*)|*.*")
         };
         FileDialog dialog = open ? new OpenFileDialog { CheckFileExists = true, Multiselect = false } : new SaveFileDialog();
         dialog.Filter = filter; dialog.DefaultExt = extension; dialog.AddExtension = true;

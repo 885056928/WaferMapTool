@@ -141,7 +141,7 @@ internal static class WindowIntegrationTests
         try
         {
             window.Show(); ((FrameworkElement)window.FindName("SidePanelRegion")).Visibility = Visibility.Visible;
-            ((TabControl)window.FindName("DetailsTabControl")).SelectedIndex = 6;
+            ((TabControl)window.FindName("DetailsTabControl")).SelectedItem = ((TabControl)window.FindName("DetailsTabControl")).Items.Cast<TabItem>().Single(tab => (string)tab.Header == "模拟挑料");
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             var vm = (MainWindowViewModel)window.DataContext;
             var follow = (CheckBox)window.FindName("PickingAutoCenterCheckBox");

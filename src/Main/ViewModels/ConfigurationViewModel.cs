@@ -24,6 +24,9 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
     private string _profileName = "", _cellGapText = "";
     private IReadOnlyList<BinRuleViewModel> _rows = Array.Empty<BinRuleViewModel>();
 
+    public TextImportViewModel TextImport { get; }
+    private string _newBinSymbol = "";
+    public string NewBinSymbol { get => _newBinSymbol; set => SetProperty(ref _newBinSymbol, value); }
     public IReadOnlyList<BinRuleViewModel> RuleRows => _rows;
     public IReadOnlyList<LegendItemViewModel> LegendItems => _session.LegendItems;
     public IReadOnlyList<string> ProfileNames => _session.ProfileNames;
@@ -68,6 +71,8 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
 
     #region 命令
 
+    public RelayCommand AddBinCommand { get; }
+    public RelayCommand<BinRuleViewModel> RemoveBinCommand { get; }
     public RelayCommand NewProfileCommand { get; }
     public RelayCommand RenameProfileCommand { get; }
     public RelayCommand DeleteProfileCommand { get; }
@@ -85,6 +90,9 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
     public ConfigurationViewModel(IWaferMapSession session, OperationState state, IUserDialogService dialogs, IEditCommitter edits)
     {
         _session = session; _state = state; _dialogs = dialogs; _edits = edits;
+        TextImport = new(session, state, dialogs, CommitRules);
+        AddBinCommand = new(() => RunBinChange(() => { _session.AddBinRule(NewBinSymbol.Trim()); NewBinSymbol = ""; }), () => _state.IsIdle);
+        RemoveBinCommand = new(row => { if (row is not null) RunBinChange(() => _session.RemoveBinRule(row.Symbol)); }, _ => _state.IsIdle);
         NewProfileCommand = Command(() => PublishProfile(_session.CreateProfile(ProfileName)));
         RenameProfileCommand = Command(() => { _session.RenameActiveProfile(ProfileName); PublishProfile(false); });
         DeleteProfileCommand = Command(() =>
@@ -144,7 +152,7 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
     {
         if (_committing) return true;
         _committing = true;
-        try { if (!_edits.TryCommit()) return false; ApplyRows(); return true; }
+        try { if (!_edits.TryCommit()) return false; ApplyRows(); return TextImport.CommitOptions(); }
         finally { _committing = false; }
     }
     /// <summary>
@@ -172,15 +180,26 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
         finally { _applying = false; }
     }
 
+    private void RunBinChange(Action action)
+    {
+        using var lease = _state.TryEnter(OperationKind.Confirming);
+        if (lease is null) return;
+        try
+        {
+            if (!_edits.TryCommit()) return;
+            ApplyRows(); action(); Refresh(); TextImport.InvalidatePreview(); RulesApplied?.Invoke(this, _session.IsDirty);
+        }
+        catch (Exception error) when (IsConfigurationException(error)) { _dialogs.ShowError("Bin 操作失败", error.Message); }
+    }
     private void OnRowChanged(object? sender, EventArgs e)
     {
         if (_applying || _refreshing || _committing || !_state.IsIdle) return;
-        try { ApplyRows(); }
+        try { ApplyRows(); TextImport.InvalidatePreview(); }
         catch (Exception error) when (IsConfigurationException(error)) { _dialogs.ShowError("配置操作失败", error.Message); }
     }
     private void PublishProfile(bool changed)
     {
-        Refresh(); RulesApplied?.Invoke(this, changed); DisplayChanged?.Invoke(this, EventArgs.Empty);
+        TextImport.RefreshFromProfile(); Refresh(); RulesApplied?.Invoke(this, changed); DisplayChanged?.Invoke(this, EventArgs.Empty);
     }
     /// <summary>
     /// 从会话重新绑定时解除旧行事件；刷新保护标志防止属性回填再次触发配置写入。
@@ -256,6 +275,7 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
         foreach (var command in new[] { NewProfileCommand, RenameProfileCommand, DeleteProfileCommand, SaveProfileCommand,
             ImportProfileCommand, ExportProfileCommand, ResetRulesCommand }) command.NotifyCanExecuteChanged();
         ChooseColorCommand.NotifyCanExecuteChanged(); ToggleVisibilityCommand.NotifyCanExecuteChanged();
+        AddBinCommand.NotifyCanExecuteChanged(); RemoveBinCommand.NotifyCanExecuteChanged();
     }
 
     private static bool IsConfigurationException(Exception error) => error is JsonException or IOException
@@ -263,6 +283,7 @@ internal sealed class ConfigurationViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         foreach (var row in _rows) row.Changed -= OnRowChanged;
+        TextImport.Dispose();
         _session.PropertyChanged -= OnSessionChanged; _state.PropertyChanged -= OnStateChanged;
     }
 

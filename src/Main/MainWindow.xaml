@@ -382,6 +382,12 @@
                                 <Button Command="{Binding Configuration.ResetRulesCommand}" Content="恢复默认" />
                             </UniformGrid>
 
+                            <DockPanel Margin="0,0,0,8" DockPanel.Dock="Top">
+                                <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="删除选中 Bin" Command="{Binding Configuration.RemoveBinCommand}" CommandParameter="{Binding SelectedItem, ElementName=RulesGrid}" />
+                                <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="新增 Bin" Command="{Binding Configuration.AddBinCommand}" />
+                                <TextBox Text="{Binding Configuration.NewBinSymbol, UpdateSourceTrigger=PropertyChanged}" ToolTip="填写完整符号，如 .、1、$、X、001。未打开文件也可配置。" AutomationProperties.Name="新增 Bin 符号" />
+                            </DockPanel>
+
                             <DataGrid
                                 x:Name="RulesGrid"
                                 AutoGenerateColumns="False"
@@ -394,18 +400,18 @@
                                 VerticalScrollBarVisibility="Auto">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn
-                                        Width="56"
+                                        Width="40"
                                         Binding="{Binding Symbol}"
                                         Header="符号"
                                         IsReadOnly="True" />
                                     <DataGridComboBoxColumn
-                                        Width="92"
+                                        Width="76"
                                         Header="分类"
                                         ItemsSource="{x:Static presentation:ViewValues.BinCategories}"
                                         SelectedItemBinding="{Binding Category, UpdateSourceTrigger=PropertyChanged}" />
                                     <DataGridTextColumn
                                         Width="*"
-                                        MinWidth="110"
+                                        MinWidth="80"
                                         Binding="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}"
                                         Header="名称">
                                         <DataGridTextColumn.ElementStyle>
@@ -437,7 +443,7 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Width="46" Header="显示">
+                                    <DataGridTemplateColumn Width="34" Header="显示">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <CheckBox
@@ -447,7 +453,7 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Width="46" Header="统计">
+                                    <DataGridTemplateColumn Width="34" Header="统计">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <CheckBox
@@ -457,7 +463,10 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Width="74" Header="确认">
+                                    <DataGridTemplateColumn Width="46" Header="排除率">
+                                        <DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox HorizontalAlignment="Center" IsChecked="{Binding ExcludeFromYield, UpdateSourceTrigger=PropertyChanged}" ToolTip="从良率分子和分母排除此 Bin，例如已挑芯片。" AutomationProperties.Name="排除良率" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Width="64" Header="确认">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <CheckBox
@@ -472,6 +481,59 @@
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>
+                    </TabItem>
+
+                    <TabItem Header="文本解析" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="14" DataContext="{Binding Configuration.TextImport}">
+                                <TextBlock FontSize="16" FontWeight="SemiBold" Text="客户文本解析" />
+                                <TextBlock Margin="0,6,0,12" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap"
+                                           Text="使用符号规则页中的方案和 Bin。修改配置后重新打开文件，或先试解析样例。" />
+                                <StackPanel IsEnabled="{Binding CanConfigure}">
+                                    <TextBlock Text="解析方式" />
+                                    <ComboBox x:Name="ImportModeBox" Margin="0,5,0,10" ItemsSource="{Binding ModeChoices}" SelectedIndex="{Binding ModeIndex}" AutomationProperties.Name="解析方式" />
+                                    <TextBlock Text="预置结构（自定义时可载入后修改）" />
+                                    <ComboBox x:Name="ImportPresetBox" Margin="0,5,0,10" ItemsSource="{Binding PresetChoices}" SelectedIndex="{Binding PresetIndex}" AutomationProperties.Name="预置结构" />
+                                    <TextBlock Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Text="自动模式使用预置结构；下面的行规则仅在自定义模式生效。" />
+                                    <TextBlock Margin="0,10,0,0" Text="单元格格式" />
+                                    <ComboBox Margin="0,5,0,10" ItemsSource="{Binding FormatChoices}" SelectedIndex="{Binding FormatIndex}" AutomationProperties.Name="单元格格式" />
+                                    <TextBlock Text="指定分隔符（CSV 填写逗号）" />
+                                    <TextBox Margin="0,5,0,10" Text="{Binding Delimiter, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="指定分隔符" />
+                                    <TextBlock Text="数据行前缀（每行一个；留空读取裸矩阵）" />
+                                    <TextBox x:Name="ImportPrefixesBox" Margin="0,5,0,10" MinHeight="60" MaxHeight="100" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                                             FontFamily="Consolas" Text="{Binding RowPrefixesText, UpdateSourceTrigger=PropertyChanged}" ToolTip="例如 DataRow:、RowData:、Row Data:。只剥离命中的前缀一次。" AutomationProperties.Name="数据行前缀" />
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,8,0"><TextBlock Text="数据区开始标记（可空）"/><TextBox Margin="0,5,0,0" Text="{Binding StartMarker, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="数据区开始标记"/></StackPanel>
+                                        <StackPanel Grid.Column="1"><TextBlock Text="数据区结束标记（可空）"/><TextBox Margin="0,5,0,0" Text="{Binding EndMarker, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="数据区结束标记"/></StackPanel>
+                                    </Grid>
+                                    <TextBlock Text="尺寸依据" />
+                                    <ComboBox x:Name="ImportDimensionsBox" Margin="0,5,0,10" ItemsSource="{Binding DimensionChoices}" SelectedIndex="{Binding DimensionIndex}" AutomationProperties.Name="尺寸依据" />
+                                    <TextBlock Text="CSV 空字段对应的无芯片符号（可空）" />
+                                    <TextBox Margin="0,5,0,10" Text="{Binding EmptyFieldSymbol, UpdateSourceTrigger=PropertyChanged}" ToolTip="需先在符号规则页将该符号分类为 NoDie。留空则拒绝空字段。" AutomationProperties.Name="空字段对应符号" />
+                                    <TextBlock Text="元数据映射（每行一项）" />
+                                    <TextBlock Margin="0,5,0,5" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Text="字段|别名|分隔符|头前缀，例如：设备|Device Name|:| 。字段可用设备、批次、晶圆号、方向、列数、行数、良品数、不良数、芯片数。" />
+                                    <TextBox Margin="0,0,0,10" MinHeight="100" MaxHeight="180" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                             FontFamily="Consolas" Text="{Binding MetadataMappingsText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="元数据映射" />
+                                </StackPanel>
+                                <TextBlock x:Name="ImportValidationText" MinHeight="24" Margin="0,0,0,8" Foreground="{StaticResource AccentBrush}" Text="{Binding ValidationMessage}" TextWrapping="Wrap" />
+                                <UniformGrid Columns="2"><Button x:Name="PreviewImportButton" Margin="0,0,6,0" Content="选择样例试解析" Command="{Binding PreviewCommand}"/><Button Content="取消试解析" Command="{Binding CancelPreviewCommand}"/></UniformGrid>
+                                <Border Margin="0,12,0,0" Padding="10" Background="{StaticResource PanelAltBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                                    <StackPanel>
+                                        <TextBlock Text="试解析结果" FontWeight="SemiBold" />
+                                        <TextBlock Margin="0,6,0,0" Text="{Binding PreviewSummary}" TextWrapping="Wrap" />
+                                        <TextBlock Margin="0,6,0,0" Foreground="{StaticResource AccentBrush}" Text="配置或规则改变后需重新试解析。">
+                                            <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsPreviewStale}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                                <UniformGrid Columns="3" Margin="0,12,0,0">
+                                    <Button Margin="0,0,6,0" Content="保存方案" Command="{Binding DataContext.Configuration.SaveProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                    <Button Margin="0,0,6,0" Content="导入 JSON" Command="{Binding DataContext.Configuration.ImportProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                    <Button Content="导出 JSON" Command="{Binding DataContext.Configuration.ExportProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                </UniformGrid>
+                            </StackPanel>
+                        </ScrollViewer>
                     </TabItem>
 
                     <TabItem

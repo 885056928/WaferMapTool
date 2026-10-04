@@ -92,6 +92,9 @@ public static class WaferMapWriter
         builder.AppendLine($"FNLOC:{document.Metadata.FlatZone}");
         builder.AppendLine($"ROWCT:{document.Height}");
         builder.AppendLine($"COLCT:{document.Width}");
+        var statistics = WaferMapStatisticsCalculator.Calculate(document, rules);
+        builder.AppendLine($"PASS:{statistics.PassCount}");
+        builder.AppendLine($"FAIL:{statistics.FailCount}");
 
         foreach (var pair in document.Metadata.AdditionalHeaders
                      .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
@@ -105,7 +108,12 @@ public static class WaferMapWriter
                     builder.AppendLine($"{pair.Key}:{rule.Category.ToString().ToUpperInvariant()}");
                 continue;
             }
-            builder.AppendLine($"{pair.Key}:{pair.Value}");
+            var summaryKey = pair.Key.Equals("PASS", StringComparison.OrdinalIgnoreCase)
+                || pair.Key.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
+                || pair.Key.Equals("Total Pass", StringComparison.OrdinalIgnoreCase)
+                || pair.Key.Equals("Total Fail", StringComparison.OrdinalIgnoreCase)
+                || pair.Key.Equals("Pass Die", StringComparison.OrdinalIgnoreCase);
+            builder.AppendLine($"{(summaryKey ? "SourceHeader." : "")}{pair.Key}:{pair.Value}");
         }
 
         // 扩展头保存逐 Bin 规则，防止重载时旧客户定义覆盖已保存的统计语义。

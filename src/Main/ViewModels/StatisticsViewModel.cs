@@ -41,7 +41,7 @@ internal sealed class StatisticsViewModel : ObservableObject
     public StatisticsViewModel(IWaferMapSession session) { _session = session; Refresh(); }
     public void Refresh() { UpdateSummary(); UpdateSelectionStatisticsText(); SelectionStatus = $"Selection: {_session.SelectedIndices.Count}"; }
     /// <summary>
-    /// Classic 格式保存后可显示重算的文件头统计；后续相关编辑会清除此标记。
+    /// 规范化保存后显示重算的文件头统计；后续相关编辑会清除此标记。
     /// </summary>
     public void SetSavedHeaderStatistics(bool value) { _useRecalculatedHeaderStatistics = value; Refresh(); }
     public void UpdateViewport(MapViewState state) => ViewportStatus = $"Zoom: {state.Zoom:P0}  Rotation: {(int)state.Rotation}°";
@@ -92,7 +92,7 @@ internal sealed class StatisticsViewModel : ObservableObject
             extraHeaders;
         var statistics = _session.Statistics;
         var showRecalculatedHeaders =
-            _useRecalculatedHeaderStatistics && document.Format == WaferMapFormat.Classic;
+            _useRecalculatedHeaderStatistics;
         HeaderStatistics = showRecalculatedHeaders
             ? $"PASS: {statistics.PassCount:N0}    FAIL: {statistics.FailCount:N0}"
             : $"PASS: {DisplayCount(metadata.HeaderPass)}    FAIL: {DisplayCount(metadata.HeaderFail)}";

@@ -26,6 +26,12 @@ public interface IWaferMapSession : INotifyPropertyChanged
     string? SettingsWarningMessage { get; }
     string? SettingsBackupPath { get; }
 
+    TextImportOptions ActiveTextImportOptions { get; }
+    IReadOnlyList<BinRule> ActiveConfiguredBinRules { get; }
+    void UpdateActiveTextImportOptions(TextImportOptions options);
+    Task<TextImportResult> PreviewFileAsync(string path, TextImportOptions options, IReadOnlyList<BinRule> configuredRules, CancellationToken cancellationToken = default);
+    void AddBinRule(string symbol);
+    void RemoveBinRule(string symbol);
     Task LoadFileAsync(string path);
     bool ChangeSelectedCellsBin(string symbol);
     Task SaveModifiedAsync(string path, CancellationToken cancellationToken = default);

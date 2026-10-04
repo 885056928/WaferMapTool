@@ -1,0 +1,225 @@
+[
+  {
+    "File": "0514.txt",
+    "Width": 292,
+    "Height": 292,
+    "Counts": {
+      "$$$": 8010,
+      "001": 58035,
+      "___": 19219
+    },
+    "Hash": "f76186717caf2ce91a9b4315840f750300c7664855fde94fca9d3b3e0b134a08"
+  },
+  {
+    "File": "20251014095832.txt",
+    "Width": 259,
+    "Height": 259,
+    "Counts": {
+      ".": 14668,
+      "1": 52413
+    },
+    "Hash": "c180679f106e504d183d91dc872349cb0d6b13a44c9574c2087a24ae1e47a930"
+  },
+  {
+    "File": "20251014095842.txt",
+    "Width": 259,
+    "Height": 259,
+    "Counts": {
+      ".": 14668,
+      "1": 52413
+    },
+    "Hash": "c180679f106e504d183d91dc872349cb0d6b13a44c9574c2087a24ae1e47a930"
+  },
+  {
+    "File": "20251017144800_optimized.txt",
+    "Width": 880,
+    "Height": 467,
+    "Counts": {
+      ".": 88540,
+      "1": 322420
+    },
+    "Hash": "d748e5c14f387306da0828d14539bbe2702a6d82d0acb78687fe8b2bd92ae94a"
+  },
+  {
+    "File": "678 - 不规则矩形.txt",
+    "Width": 99,
+    "Height": 22,
+    "Counts": {
+      ".": 1830,
+      "1": 348
+    },
+    "Hash": "1d6fdac2d77d68a306c2a43cac4fb8a55ad2cb3cb5cf133ad6c0aae3790e83bf"
+  },
+  {
+    "File": "678 - 矩形.txt",
+    "Width": 325,
+    "Height": 118,
+    "Counts": {
+      ".": 31518,
+      "1": 6832
+    },
+    "Hash": "dbf458e1b362fa81d13414ac95ab11a48059e5676e0a285c36441d4850e5c349"
+  },
+  {
+    "File": "678.txt",
+    "Width": 325,
+    "Height": 225,
+    "Counts": {
+      "$": 6127,
+      ".": 15745,
+      "1": 51248,
+      "R": 2,
+      "X": 3
+    },
+    "Hash": "bef0384435d77bbee8ee79925c7c6ed52089b39c0c861071b77f6d5763964e50"
+  },
+  {
+    "File": "KPR0613-01 - 副本.txt",
+    "Width": 63,
+    "Height": 123,
+    "Counts": {
+      "$": 5561,
+      ".": 1536,
+      "1": 583,
+      "8": 11,
+      "M": 3,
+      "V": 55
+    },
+    "Hash": "ad5ed4c69fdb003e4ba2b692d63a12224986b3a58d44d9b867034fa2a07e8ed7"
+  },
+  {
+    "File": "KPR0613-01.txt",
+    "Width": 63,
+    "Height": 123,
+    "Counts": {
+      "$": 5561,
+      ".": 1536,
+      "1": 583,
+      "8": 11,
+      "M": 3,
+      "V": 55
+    },
+    "Hash": "ad5ed4c69fdb003e4ba2b692d63a12224986b3a58d44d9b867034fa2a07e8ed7"
+  },
+  {
+    "File": "KPR0613-07.txt",
+    "Width": 63,
+    "Height": 123,
+    "Counts": {
+      "$": 414,
+      ".": 1536,
+      "1": 5792,
+      "8": 5,
+      "M": 2
+    },
+    "Hash": "b9404ef11efcc38f0d581600aabb9e4bd94cc66d1362987804bbc57e7bc7d8c0"
+  },
+  {
+    "File": "KPR0613-10.txt",
+    "Width": 63,
+    "Height": 123,
+    "Counts": {
+      "$": 6205,
+      ".": 1536,
+      "8": 1,
+      "I": 5,
+      "M": 2
+    },
+    "Hash": "864be4f04ea009fb2b315c73a9966743b90fafc2826524f83d713c944bc6196c"
+  },
+  {
+    "File": "KQ06005_04.txt",
+    "Width": 63,
+    "Height": 123,
+    "Counts": {
+      "$": 5580,
+      ".": 1538,
+      "3": 31,
+      "4": 42,
+      "5": 52,
+      "6": 6,
+      "F1": 1,
+      "F2": 22,
+      "F3": 24,
+      "F6": 10,
+      "G": 2,
+      "H": 5,
+      "I": 56,
+      "K": 146,
+      "L": 12,
+      "M": 2,
+      "V": 78,
+      "Y": 142
+    },
+    "Hash": "98749791807d356d1d93f06e4b74ff7ac0fa72fb4ca3dc4fb48e40e2b569a4ae"
+  },
+  {
+    "File": "MAP File.txt",
+    "Width": 35,
+    "Height": 42,
+    "Counts": {
+      ".": 1047,
+      "3": 10,
+      "5": 20,
+      "6": 393
+    },
+    "Hash": "549bfe078dcac206daf5f47bec7fa5f72df3000ba8aa6b1b4fe34706a4536b9c"
+  },
+  {
+    "File": "map.TXT",
+    "Width": 100,
+    "Height": 100,
+    "Counts": {
+      "001": 7525,
+      "___": 2475
+    },
+    "Hash": "5e6fa4145d2c689cf0a5a8fb124fbd80c38caf7c00b97eea4c253cbb7c398d8d"
+  },
+  {
+    "File": "map1.cp1",
+    "Width": 100,
+    "Height": 100,
+    "Counts": {
+      "001": 7525,
+      "___": 2475
+    },
+    "Hash": "5e6fa4145d2c689cf0a5a8fb124fbd80c38caf7c00b97eea4c253cbb7c398d8d"
+  },
+  {
+    "File": "mapping.txt",
+    "Width": 150,
+    "Height": 145,
+    "Counts": {
+      "0": 4575,
+      "1": 2142,
+      "2": 2146,
+      "3": 2143,
+      "4": 2144,
+      "5": 2147,
+      "6": 2148,
+      "7": 2153,
+      "8": 2152
+    },
+    "Hash": "0d305cf2af396877719b8eec13c1092ee18013771489671e1ebae2819f861f89"
+  },
+  {
+    "File": "wafer_data.txt",
+    "Width": 38,
+    "Height": 37,
+    "Counts": {
+      ".": 605,
+      "1": 801
+    },
+    "Hash": "59ffacd9b394bfd72072d95d8914fbd69ed6a32579d8a70779ee0b192332f0c3"
+  },
+  {
+    "File": "中车map.txt",
+    "Width": 38,
+    "Height": 37,
+    "Counts": {
+      ".": 541,
+      "1": 865
+    },
+    "Hash": "9ef14779f56c7b4a614a8cb67c75e80e87b79d265395c1ac1006a30de5f72165"
+  }
+]

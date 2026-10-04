@@ -3,6 +3,42 @@ namespace MvvmRegression;
 internal static class PersistenceTests
 {
     [Case("Persistence")]
+    public static async Task KprMapCanonicalSavePreservesIdentityCountsAndConfiguredRules()
+    {
+        using var f = new Fixture();
+        await f.Load("Device Name: TEST\nLot ID: LOT1\nWafer ID: W1\nWafer Size: 8\nFlat/Notch: Bottom\nTotal Tested: 4\nTotal Pass: 2\nTotal Fail: 2\n\n.1$\nM8.\n}\n}\n");
+        f.Session.RuleRows.Single(row => row.Symbol == "1").Category = BinCategory.Pass;
+        f.Session.ApplyRuleChanges();
+        await f.Session.SaveModifiedAsync(f.File("kpr-saved.txt"));
+        var fresh = new WaferMap.ViewModels.WaferMapSession(f.File("kpr-fresh.json"));
+        await fresh.LoadFileAsync(f.File("kpr-saved.txt"));
+        var doc = fresh.CurrentDocument!;
+        Assert.That(doc.Width == 3 && doc.Height == 2 && doc.GetSymbol(2, 0) == "$" && doc.GetSymbol(0, 1) == "M");
+        Assert.That(doc.Metadata.Device == "TEST" && doc.Metadata.LotNo == "LOT1" && doc.Metadata.WaferId == "W1" && doc.Metadata.FlatZone == "Bottom");
+        Assert.That(doc.Metadata.AdditionalHeaders["SourceHeader.Total Pass"] == "2" && doc.Metadata.AdditionalHeaders["SourceHeader.Total Fail"] == "2");
+        Assert.That(fresh.CurrentRules.GetRule("1").Category == BinCategory.Pass && fresh.Statistics.NoDieCount == 2);
+    }
+
+    [Case("Persistence")]
+    public static async Task BracedMapLoadsAndSavesAsCanonicalRowData()
+    {
+        using var f = new Fixture();
+        await f.Load("WAFER_MAP = {\nROWS = 2\nCOLUMNS = 3\nDIES = 4\nTOTAL_POSITIONS = 6\nACTUAL_DIES = 4\nMAP = {\n.1.\n111\n}\n}\n");
+        Assert.That(f.Session.CurrentDocument!.Width == 3 && f.Session.Statistics.NoDieCount == 2);
+        var row = f.Session.RuleRows.Single(row => row.Symbol == "1");
+        row.Category = BinCategory.Pass;
+        f.Session.ApplyRuleChanges();
+        await f.Session.SaveModifiedAsync(f.File("canonical.txt"));
+        var fresh = new WaferMap.ViewModels.WaferMapSession(f.File("fresh.json"));
+        await fresh.LoadFileAsync(f.File("canonical.txt"));
+        Assert.That(fresh.CurrentDocument!.Format == WaferMapFormat.RowData && fresh.CurrentDocument.GetSymbol(1, 0) == "1");
+        Assert.That(fresh.Statistics.PassCount == 4 && fresh.Statistics.NoDieCount == 2);
+        Assert.That(fresh.CurrentDocument.Metadata.AdditionalHeaders["DIES"] == "4");
+        Assert.That(fresh.CurrentDocument.Metadata.AdditionalHeaders.GetValueOrDefault("TOTAL_POSITIONS") == "6"
+            && fresh.CurrentDocument.Metadata.AdditionalHeaders.GetValueOrDefault("ACTUAL_DIES") == "4", "来源数量头应在规范化保存后保留");
+    }
+
+    [Case("Persistence")]
     public static async Task InvalidImportedProfilesPreserveSessionAndSavedSettings()
     {
         using var f = new Fixture();
@@ -76,7 +112,7 @@ internal static class PersistenceTests
             // 使用独立配置重开，避免原会话的内存规则掩盖文件规则丢失。
             var fresh = new WaferMap.ViewModels.WaferMapSession(f.File($"fresh-{round}.json"));
             await fresh.LoadFileAsync(f.File("classic.txt"));
-            Assert.That(fresh.CurrentDocument!.Format == WaferMapFormat.Classic);
+            Assert.That(fresh.CurrentDocument!.Format == WaferMapFormat.RowData);
             Assert.That(fresh.CurrentDocument.GetSymbol(0, 0) == "$" && fresh.CurrentDocument.GetSymbol(1, 0) == "K");
             Assert.That(fresh.CurrentRules.GetRule("$").Category == BinCategory.Fail, "Classic 文件应保留修改后的分类");
             var rule = fresh.CurrentRules.GetRule("K");

@@ -107,59 +107,61 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
     public string? SettingsWarningMessage => _settingsStore.LastLoadWarning;
     public string? SettingsBackupPath => _settingsStore.LastLoadBackupPath;
 
+    public TextImportOptions ActiveTextImportOptions => ActiveProfile().TextImport.Clone();
+    public IReadOnlyList<BinRule> ActiveConfiguredBinRules => ActiveProfile().BinRules.Select(rule => rule.Clone()).ToArray();
+
+    public void UpdateActiveTextImportOptions(TextImportOptions options)
+    {
+        options.Validate();
+        // 选择自定义模式代表明确采用规则表中的完整符号集；试解析和正式打开使用同一方案快照。
+        if (options.Mode == TextImportMode.Custom) UpdateActiveProfileRules(CurrentRules);
+        ActiveProfile().TextImport = options.Clone();
+        RaisePropertyChanged(nameof(ActiveTextImportOptions));
+    }
+
+    /// <summary>先完成解析、规则恢复和校验，再发布，失败时不会破坏当前未保存地图。</summary>
     public async Task LoadFileAsync(string path)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-
-        var text = await File.ReadAllTextAsync(path);
-        var document = await Task.Run(() => _parser.Parse(text));
-
-        var rules = CreateRules(document.Symbols, document.Format);
-        // 文件明确声明的分类优先于默认推断；分类附加头随 RowData 文件保存并重载。
-        foreach (var symbol in document.Symbols)
-        {
-            if (!document.Metadata.AdditionalHeaders.TryGetValue("BinInformation" + symbol, out var category))
-                continue;
-            var rule = rules.GetRule(symbol);
-            if (category.Equals("PASS", StringComparison.OrdinalIgnoreCase))
-            {
-                rule.Category = BinCategory.Pass;
-                rule.ColorHex = "#55B96A";
-                rule.DisplayName = "Pass";
-            }
-            else if (category.Equals("FAIL", StringComparison.OrdinalIgnoreCase))
-            {
-                rule.Category = BinCategory.Fail;
-                rule.ColorHex = "#E53935";
-                rule.DisplayName = "Fail";
-            }
-            else continue;
-            rule.IncludeInStatistics = true;
-            rule.ExcludeFromYield = false;
-            rule.IsConfirmed = true;
-        }
-        if (document.Metadata.AdditionalHeaders.TryGetValue(WaferMapWriter.RulesHeader, out var savedRules))
-        {
-            var importedRules = JsonSerializer.Deserialize<List<BinRule>>(savedRules)
-                ?? throw new WaferMapParseException("Saved Bin rules are missing.");
-            var symbols = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var rule in importedRules)
-            {
-                // 文件规则与 JSON 方案一样不能带入空显示名称，否则按名称搜索会失败。
-                if (rule is null || rule.DisplayName is null || string.IsNullOrWhiteSpace(rule.Symbol)
-                    || rule.Symbol.Any(char.IsWhiteSpace) || !Enum.IsDefined(rule.Category)
-                    || !symbols.Add(rule.Symbol))
-                    throw new WaferMapParseException("Invalid saved Bin rule.");
-            }
-            // 保存规则优先于原客户分类；未包含的 Bin 仍沿用已有推断。
-            rules.ReplaceRules(rules.Rules.Values.Where(rule => !symbols.Contains(rule.Symbol)).Concat(importedRules).ToArray());
-        }
+        var result = await PreviewFileAsync(path, ActiveTextImportOptions, ActiveConfiguredBinRules);
+        var rules = BinRuleSet.CreateDefault().ReplaceRules(result.SourceRules);
         CurrentFilePath = Path.GetFullPath(path);
-        CurrentDocument = document;
+        CurrentDocument = result.Document;
         _selectedIndices = Array.Empty<int>();
         SelectionStatistics = WaferMapStatistics.Empty;
         SetCurrentRules(rules);
         IsDirty = false;
+        RaiseAllProperties();
+    }
+
+    /// <summary>复用正式加载的准备流程，但不写入会话任何地图状态。</summary>
+    public async Task<TextImportResult> PreviewFileAsync(string path, TextImportOptions options,
+        IReadOnlyList<BinRule> configuredRules, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var snapshot = options.Clone(); snapshot.Validate();
+        var configured = configuredRules.Select(rule => rule.Clone()).ToArray();
+        var text = await File.ReadAllTextAsync(path, cancellationToken);
+        return await Task.Run(() => _parser.Parse(text, snapshot, configured, cancellationToken), cancellationToken);
+    }
+
+    public void AddBinRule(string symbol)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(symbol);
+        if (symbol.Any(char.IsWhiteSpace)) throw new ArgumentException("Bin 符号不能包含空白。");
+        if (CurrentRules.Rules.ContainsKey(symbol)) throw new ArgumentException("Bin 符号已存在。");
+        SetCurrentRules(CurrentRules.Clone().ReplaceRules(CurrentRules.Rules.Values.Append(new BinRule { Symbol = symbol, DisplayName = symbol })));
+        UpdateActiveProfileRules(CurrentRules);
+        if (CurrentDocument is not null) IsDirty = true;
+        RaiseAllProperties();
+    }
+
+    public void RemoveBinRule(string symbol)
+    {
+        if (CurrentDocument?.Symbols.Contains(symbol, StringComparer.Ordinal) == true)
+            throw new InvalidOperationException("当前地图正在使用此 Bin，不能删除。");
+        SetCurrentRules(CurrentRules.Clone().ReplaceRules(CurrentRules.Rules.Values.Where(rule => rule.Symbol != symbol)));
+        UpdateActiveProfileRules(CurrentRules);
+        if (CurrentDocument is not null) IsDirty = true;
         RaiseAllProperties();
     }
 
@@ -238,7 +240,13 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
     {
         var rules = BinRuleSet.CreateDefault().ReplaceRules(RuleRows.Select(row => row.ToRule()));
         var serializationRulesChanged = HasSerializationRuleChanges(rules);
-        UpdateActiveProfileRules(rules);
+        // 提交没有修改的表格不能将当前文件的推断/来源分类变成客户明确配置。
+        var edited = rules.Rules.Count != CurrentRules.Rules.Count || rules.Rules.Values.Any(rule =>
+            !CurrentRules.Rules.TryGetValue(rule.Symbol, out var old) || rule.Category != old.Category
+            || rule.DisplayName != old.DisplayName || rule.ColorHex != old.ColorHex || rule.IsVisible != old.IsVisible
+            || rule.IncludeInStatistics != old.IncludeInStatistics || rule.ExcludeFromYield != old.ExcludeFromYield
+            || rule.IsConfirmed != old.IsConfirmed);
+        if (edited) UpdateActiveProfileRules(rules);
         SetCurrentRules(rules);
         if (serializationRulesChanged)
         {
@@ -371,6 +379,7 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
         profile.Name = MakeUniqueProfileName(profile.Name);
         profile.BinRules ??= new List<BinRule>();
         profile.Display ??= new DisplayOptions();
+        profile.TextImport ??= new TextImportOptions();
 
         PersistSettingsChange(() =>
         {
@@ -415,7 +424,7 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
     {
         var activeName = _settings.ActiveProfileName;
         var profiles = _settings.Profiles.ToList();
-        var originals = profiles.Select(profile => (Profile: profile, profile.Name, profile.BinRules, profile.Display)).ToArray();
+        var originals = profiles.Select(profile => (Profile: profile, profile.Name, profile.BinRules, profile.Display, profile.TextImport)).ToArray();
         try
         {
             change();
@@ -429,6 +438,7 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
                 original.Profile.Name = original.Name;
                 original.Profile.BinRules = original.BinRules;
                 original.Profile.Display = original.Display;
+                original.Profile.TextImport = original.TextImport;
             }
             _settings.Profiles = profiles;
             _settings.ActiveProfileName = activeName;
@@ -545,6 +555,7 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
         {
             Name = string.IsNullOrWhiteSpace(active.Name) ? "Default" : active.Name,
             Display = active.Display?.Clone() ?? new DisplayOptions(),
+            TextImport = active.TextImport.Clone(),
             BinRules = CurrentRules.Rules.Values.Select(rule => rule.Clone()).ToList()
         };
     }
@@ -583,6 +594,7 @@ public sealed class WaferMapSession : ObservableObject, IWaferMapSession
         profile.Name = string.IsNullOrWhiteSpace(profile.Name) ? "Default" : profile.Name.Trim();
         profile.BinRules ??= new List<BinRule>();
         profile.Display ??= new DisplayOptions();
+        profile.TextImport ??= new TextImportOptions();
         return profile;
     }
 

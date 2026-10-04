@@ -68,7 +68,7 @@ internal sealed partial class MainWindowViewModel
         try
         {
             await _session.SaveModifiedAsync(path);
-            if (_session.CurrentDocument?.Format == WaferMapFormat.Classic) Statistics.SetSavedHeaderStatistics(true);
+            Statistics.SetSavedHeaderStatistics(true);
             return true;
         }
         catch (Exception error) when (IsOperationException(error)) { ShowError("保存失败", error); return false; }
