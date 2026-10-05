@@ -5,6 +5,7 @@
     xmlns:controls="clr-namespace:WaferMap.Controls;assembly=WaferMap"
     xmlns:presentation="clr-namespace:Main.Presentation"
     Title="WaferMapTool"
+    Icon="pack://application:,,,/Main;component/Assets/WaferMapTool.ico"
     Width="1440"
     Height="900"
     MinWidth="1050"
