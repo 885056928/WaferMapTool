@@ -92,6 +92,8 @@ internal static class PickingTests
             && vm.Picking.Bins.Single(bin => bin.Symbol == "$").IsSelected);
         Assert.That(ReferenceEquals(document, f.Session.CurrentDocument) && !f.Session.IsDirty && vm.Picking.StartCommand.CanExecute(null));
         vm.Picking.StartCommand.Execute(null); vm.Picking.Advance(); vm.Picking.Advance();
+        Assert.That(vm.Picking.PickedCount == 1, "经过未勾选的 K 芯片只移动，不计为挑料");
+        vm.Picking.Advance();
         Assert.That(vm.Picking.StatusText == "已完成");
         vm.Picking.ResetCommand.Execute(null); Assert.That(vm.Picking.PickedCount == 0 && map.PickingPath.Count == 0);
     }
@@ -273,8 +275,10 @@ internal static class PickingTests
         vm.StartCommand.Execute(null);
         Assert.That(state.Kind == OperationKind.Picking && map.PickingCurrent == 0);
         vm.Advance(); vm.PauseCommand.Execute(null); vm.Advance();
-        Assert.That(vm.PickedCount == 1 && map.PickingCurrent == 2 && !state.IsIdle);
+        Assert.That(vm.PickedCount == 1 && map.PickingCurrent == 1 && !state.IsIdle);
         vm.ResumeCommand.Execute(null); vm.Advance();
+        Assert.That(vm.PickedCount == 1 && map.PickingCurrent == 2 && vm.CurrentCellText.Contains("待挑料"));
+        vm.Advance();
         Assert.That(vm.PickedCount == 2 && vm.RemainingCount == 0 && state.IsIdle && vm.StatusText == "已完成");
         Assert.That(!f.Session.IsDirty && f.Session.Statistics.PassCount == 2);
         vm.StartCommand.Execute(null); vm.Advance(); vm.EndCommand.Execute(null);

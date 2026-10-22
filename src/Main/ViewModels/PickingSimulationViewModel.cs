@@ -11,6 +11,22 @@ namespace Main.ViewModels;
 /// <summary>管理 UI 线程上的模拟节拍和本轮路径；进度独立于地图内容和搜索状态。</summary>
 internal sealed class PickingSimulationViewModel : ObservableObject, IDisposable
 {
+    public PickingSimulationViewModel(IWaferMapSession session, OperationState state, IWaferMapPresenter map,
+        IUserDialogService dialogs, Func<bool> commitRules)
+    {
+        _session = session; _state = state; _map = map; _dialogs = dialogs; _commitRules = commitRules;
+        _clock = new SimulationClock(OnElapsed);
+        StartCommand = new RelayCommand(Start, CanStart);
+        PauseCommand = new RelayCommand(Pause, CanPause);
+        ResumeCommand = new RelayCommand(Resume, CanResume);
+        EndCommand = new RelayCommand(End, CanEnd);
+        ResetCommand = new RelayCommand(Reset, CanReset);
+        SetFirstCellCommand = new RelayCommand(SetFirstCell, CanSetFirstCell);
+        UseAutomaticFirstCommand = new RelayCommand(UseAutomaticFirst, CanUseAutomaticFirst);
+        _session.PropertyChanged += OnSessionChanged; _state.PropertyChanged += OnStateChanged;
+        RefreshBins();
+    }
+
     #region 属性
     private readonly IWaferMapSession _session;
     private readonly OperationState _state;
@@ -22,6 +38,9 @@ internal sealed class PickingSimulationViewModel : ObservableObject, IDisposable
     private IDisposable? _lease;
     private WaferMapDocument? _source;
     private IReadOnlyList<int> _path = Array.Empty<int>();
+    private IReadOnlyList<int> _scanPath = Array.Empty<int>();
+    private IReadOnlyList<PickingStep> _steps = Array.Empty<PickingStep>();
+    private int _completedSteps;
     private PickingAxis _axis;
     private PickingCorner _corner;
     private string _intervalText = "200";
@@ -46,7 +65,7 @@ internal sealed class PickingSimulationViewModel : ObservableObject, IDisposable
         {
             if (_disposed || !SetProperty(ref _autoCenter, value)) return;
             // 重新启用时立即定位当前待挑芯片，暂停期间也不必等待下一次节拍。
-            if (value && IsActive && _picked < _path.Count) _map.CenterOnCell(_path[_picked]);
+            if (value && CurrentStep is { } step) _map.CenterOnCell(step.CellIndex);
         }
     }
     public bool IsActive => _lease is not null;
@@ -59,7 +78,9 @@ internal sealed class PickingSimulationViewModel : ObservableObject, IDisposable
     public string CountsText => $"已挑 {PickedCount:N0} / 总计 {TotalCount:N0}，剩余 {RemainingCount:N0}";
     public string FirstCellText => _path.Count > 0 ? Describe(_path[0]) : "无可挑芯片";
     public string FirstModeText => _manualFirst is null ? "自动起点" : "自定义起点（仅挑此位置及后续芯片）";
-    public string CurrentCellText => IsActive && _picked < _path.Count ? Describe(_path[_picked]) : "无待挑芯片";
+    private PickingStep? CurrentStep => IsActive && _completedSteps < _steps.Count ? _steps[_completedSteps] : null;
+    public string CurrentCellText => CurrentStep is { } step
+        ? $"{(step.IsPick ? "待挑料" : "移动经过（不挑料）")} | {Describe(step.CellIndex)}" : "无待挑芯片";
     public string ValidationText => _session.CurrentDocument is null ? "请先打开地图。"
         : !TryInterval(out _) ? "模拟间隔必须为 20～10000 毫秒的整数。"
         : _manualFirst is not null && _path.Count == 0 ? "设置的首颗不在当前勾选的 Bin 中，请重新设置或恢复自动起点。"
@@ -77,22 +98,19 @@ internal sealed class PickingSimulationViewModel : ObservableObject, IDisposable
     #endregion
 
     #region 方法
-    public PickingSimulationViewModel(IWaferMapSession session, OperationState state, IWaferMapPresenter map,
-        IUserDialogService dialogs, Func<bool> commitRules)
-    {
-        _session = session; _state = state; _map = map; _dialogs = dialogs; _commitRules = commitRules;
-        _clock = new(OnElapsed);
-        StartCommand = new(Start, () => CanConfigure && ValidationText.Length == 0);
-        PauseCommand = new(() => { _clock.Pause(); _status = "已暂停"; Notify(); }, () => !_disposed && IsActive && _status == "运行中");
-        ResumeCommand = new(() => { _status = "运行中"; _clock.Resume(); Notify(); }, () => !_disposed && IsActive && _status == "已暂停");
-        EndCommand = new(() => Finish("已结束"), () => !_disposed && IsActive);
-        // 复用新一轮预览的清理流程，只重置模拟覆盖与进度，不修改 Bin 或扫描设置。
-        ResetCommand = new(() => Preview(true), () => CanConfigure && _source is not null);
-        SetFirstCellCommand = new(() => { _manualFirst = _session.SelectedIndices[0]; Preview(true); }, CanSetFirstCell);
-        UseAutomaticFirstCommand = new(() => { _manualFirst = null; Preview(true); }, () => CanConfigure && _manualFirst is not null);
-        _session.PropertyChanged += OnSessionChanged; _state.PropertyChanged += OnStateChanged;
-        RefreshBins();
-    }
+    private bool CanStart() => CanConfigure && ValidationText.Length == 0;
+    private bool CanPause() => !_disposed && IsActive && _status == "运行中";
+    private bool CanResume() => !_disposed && IsActive && _status == "已暂停";
+    private bool CanEnd() => !_disposed && IsActive;
+    private bool CanReset() => CanConfigure && _source is not null;
+    private bool CanUseAutomaticFirst() => CanConfigure && _manualFirst is not null;
+    private void Pause() { _clock.Pause(); _status = "已暂停"; Notify(); }
+    private void Resume() { _status = "运行中"; _clock.Resume(); Notify(); }
+    private void End() => Finish("已结束");
+    // 复用新一轮预览的清理流程，只重置模拟覆盖与进度，不修改 Bin 或扫描设置。
+    private void Reset() => Preview(true);
+    private void SetFirstCell() { _manualFirst = _session.SelectedIndices[0]; Preview(true); }
+    private void UseAutomaticFirst() { _manualFirst = null; Preview(true); }
 
     private bool TryInterval(out int interval) => int.TryParse(IntervalText, out interval) && interval is >= 20 and <= 10000;
     private bool CanSetFirstCell()
@@ -128,12 +146,16 @@ internal sealed class PickingSimulationViewModel : ObservableObject, IDisposable
             if (!_commitRules()) return;
             Preview(true);
             if (ValidationText.Length != 0 || !TryInterval(out var interval)) return;
+            // 先完整验证连通性再显示进度，避免执行到一半才发现下一段只能跨空区跳转。
+            _steps = PickingPathService.BuildSteps(_source!, _session.CurrentRules, _scanPath, Axis, Corner,
+                _pathRotation, _pathInvertX, _pathInvertY);
+            _path = _steps.Where(step => step.IsPick).Select(step => step.CellIndex).ToArray();
             _lease = lease; lease = null;
-            _picked = 0; _status = "运行中";
+            _picked = 0; _completedSteps = 0; _status = "运行中";
             _state.SetPhase(OperationKind.Picking);
             _map.BeginPicking(_path);
-            _map.UpdatePicking(0, _path[0]);
-            if (AutoCenter) _map.CenterOnCell(_path[0]);
+            _map.UpdatePicking(0, _steps[0].CellIndex);
+            if (AutoCenter) _map.CenterOnCell(_steps[0].CellIndex);
             _pickInterval = TimeSpan.FromMilliseconds(interval);
             Notify(); _clock.Start(interval);
         }
@@ -141,29 +163,34 @@ internal sealed class PickingSimulationViewModel : ObservableObject, IDisposable
         {
             Finish("已结束"); _dialogs.ShowError("模拟挑料失败", error.Message);
         }
-        finally { lease?.Dispose(); }
+        finally
+        {
+            lease?.Dispose();
+        }
     }
 
     /// <summary>单步推进复用同一进度发布流程；暂停后不推进。</summary>
     internal void Advance()
     {
         if (_disposed || !IsActive || _status != "运行中") return;
-        PublishProgress(_picked + 1);
+        PublishProgress(_completedSteps + 1);
     }
 
     /// <summary>按累计运行时间推进，暂停时间由运行时钟排除，避免 UI 延迟逐颗累积。</summary>
     internal void AdvanceElapsed(TimeSpan runningTime)
     {
         if (_disposed || !IsActive || _status != "运行中") return;
-        var due = (int)Math.Min(_path.Count, runningTime.Ticks / _pickInterval.Ticks);
-        if (due > _picked) PublishProgress(due);
+        var due = (int)Math.Min(_steps.Count, runningTime.Ticks / _pickInterval.Ticks);
+        if (due > _completedSteps) PublishProgress(due);
     }
 
-    private void PublishProgress(int picked)
+    private void PublishProgress(int completedSteps)
     {
-        // 延迟期间到期的芯片仍按路径计入已挑，只发布最终视图，避免逐颗补绘再次阻塞 UI。
-        _picked = picked;
-        var next = _picked < _path.Count ? _path[_picked] : (int?)null;
+        // 移动与挑料均占用一个节拍；延迟补进度时仅统计实际挑料，并只发布最终视图。
+        for (var i = _completedSteps; i < completedSteps; i++)
+            if (_steps[i].IsPick) _picked++;
+        _completedSteps = completedSteps;
+        var next = CurrentStep?.CellIndex;
         _map.UpdatePicking(_picked, next);
         if (next is { } index) { if (AutoCenter) _map.CenterOnCell(index); }
         else { Finish("已完成"); return; }
@@ -176,7 +203,10 @@ internal sealed class PickingSimulationViewModel : ObservableObject, IDisposable
         {
             AdvanceElapsed(elapsed);
         }
-        catch (Exception error) { Finish("已结束"); _dialogs.ShowError("模拟挑料失败", error.Message); }
+        catch (Exception error)
+        {
+            Finish("已结束"); _dialogs.ShowError("模拟挑料失败", error.Message);
+        }
     }
 
     private void Finish(string status)
@@ -225,9 +255,10 @@ internal sealed class PickingSimulationViewModel : ObservableObject, IDisposable
             path = position < 0 ? Array.Empty<int>() : path.Skip(position).ToArray();
         }
         // 无变化的规则提交也会重建绑定行；路径未变时保留已结束的查看进度。
-        if (reset || orientationChanged || !_path.SequenceEqual(path))
+        if (reset || orientationChanged || !_scanPath.SequenceEqual(path))
         {
-            _path = path; _picked = 0; _status = "待开始"; _map.ClearPicking();
+            _scanPath = path; _path = path; _steps = Array.Empty<PickingStep>();
+            _picked = 0; _completedSteps = 0; _status = "待开始"; _map.ClearPicking();
         }
         Notify();
     }
